@@ -1,0 +1,2 @@
+Regional statistics: 25 regions, 1234 monuments pictured
+Terminating due to java.lang.OutOfMemoryError: Java heap space

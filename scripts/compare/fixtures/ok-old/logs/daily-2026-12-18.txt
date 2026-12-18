@@ -1,0 +1,2 @@
+Regional statistics: 25 regions, 1234 monuments pictured
+Memory: heap peak 820 MB, max after GC 610 MB, limit 1024 MB (committed 990 MB); GC: 41 collections, 2.3 s, process peak RSS 1440 MB

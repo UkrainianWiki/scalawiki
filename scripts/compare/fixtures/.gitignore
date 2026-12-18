@@ -1,0 +1,2 @@
+# The sample run folders keep their logs (the root ignores *.log).
+!*.log
