@@ -240,6 +240,16 @@ scripts do not change. The bots' one scallop user (`PageGenerators` with `Replac
 Ctrl-C handling may use mediawiki4s-cli's `cli` package (`ExitStatus`, `StopSignal`) where it
 fits; that is the builder's call.
 
+CSV moves from scala-csv to FastCSV (`de.siegmar:fastcsv`, the version wlxjury uses, 4.4.1),
+as wlxjury has done, so the two share one CSV library. Its users are wlx's cache files and
+exports (`ImageCsvImporter`, `ImageCsvExporter`, `MonumentCsvExporter`, `MonumentDbCache`,
+`DeletedImagesCsv`, `Katotth`, `DesnaRegionSpecialNomination`) and the bots' `CsvComparator`.
+The cache files on the server are read as they are: before the switch, a spec reads every file
+of a copy of the server's `csv-cache/` with both libraries and requires the same rows, and
+writing those rows back with FastCSV gives the same bytes (quoting, separators, line endings,
+encoding); a difference is settled in FastCSV's settings, never by rewriting the caches.
+scala-csv then leaves the build. mediawiki4s itself has no CSV code and takes none.
+
 Specs that use canned API JSON (`ImageQueryApiSpec`, `CampaignListSpec`,
 `AuthorsContributedSpec`) are rewritten on `ScriptedBackend` with sanitised fixtures;
 `WlmUaListsSpec`, the one live spec, stays off by default. The entry points that write
