@@ -1,0 +1,306 @@
+# scalawiki on mediawiki4s: migration design
+
+Date: 2026-12-18. Status: draft for the owner's review.
+
+## Intent
+
+scalawiki is the project's old MediaWiki client (Scala 2.13, Pekko HTTP, Play JSON, `Future`).
+mediawiki4s is its successor (Scala 3.9, sttp4, typed request classes generated from `paraminfo`,
+typed response bindings). This design moves scalawiki onto mediawiki4s in this repository
+(`UkrainianWiki/scalawiki`), without a new repository, in phases that each leave the daily
+Wiki Loves X statistics run working.
+
+Why:
+
+1. **Keep scalawiki's API alive as a wrapper** over mediawiki4s, for its users. One is real:
+   wlxjury (Scala 2.13, Play 3) imports `org.scalawiki` in 62 files and depends on
+   `scalawiki-core` and `scalawiki-wlx`.
+2. **Prove mediawiki4s against real use.** wlx, the one application run daily, exercises the
+   typed bindings it needs; every gap found is fixed in mediawiki4s, not worked around here.
+3. **Fix scalawiki's long-standing issues** by replacing the layer that causes them (see
+   "Issues closed").
+4. **Move the bots, wlx first, to mediawiki4s directly**, and wlx's command line from scallop to
+   decline.
+
+## Goals
+
+- A last Scala 2.13 release of scalawiki that wlxjury freezes on.
+- Scala 3.9 and JDK 21 for every module after it.
+- scalawiki-core's `MwBot` API kept, its HTTP, login, retry and error handling done by mediawiki4s.
+- wlx's queries and writes on mediawiki4s's typed bindings, on `Future`.
+- wlx's options on decline, with the same option names.
+- The daily and weekly server runs never broken; each phase is checked by comparing its dry-run
+  output with the previous phase's.
+
+## Non-goals
+
+- No cross-build. Scala 2.12 is already gone (master builds 2.13 only). wlxjury freezes on the
+  last 2.13 release and moves to Scala 3 on its own schedule, then takes a Scala 3 release. A
+  Scala 2.13 build cannot consume mediawiki4s (union types, named tuples, inline).
+- No response cache. wlx's own CSV caches (per-year images, all-time images, deleted images,
+  monument lists, with incremental sync by revision) do the real work; `CachedBot` and
+  `http-cache/` are dropped, not ported.
+- No direct style (ox) yet: wlx stays on `Future`. ox may come later (see "Next steps").
+- The `streams` (Pekko actor rewrite) and `fory` (serialization) branches were experiments: they
+  are parked as branches, not ported, not merged.
+- A full typed translation of scalawiki's Action DSL into mediawiki4s's generated classes and
+  bindings. The wrapper swaps the transport only (see "Approaches").
+- Porting the bots other than wlx onto bindings. They all stay (some may be revived), migrated to
+  Scala 3 and running on the wrapper; a bot that is revived is ported then.
+
+## Anti-goals
+
+- A daily stats run that publishes different galleries or numbers than before without a known
+  reason.
+- Workarounds in scalawiki for what mediawiki4s lacks. A gap is a mediawiki4s pull request.
+- Account names, personal paths or credentials in code, config, tests or docs (#734's rules).
+- Breaking wlxjury's frozen build: a published scalawiki version is never moved or deleted.
+
+## Approaches
+
+### The wrapper (step 4 of the owner's plan)
+
+- **A. Transport swap (chosen).** `MwBot` keeps its methods. `get`/`post(Map)` send the DSL's
+  existing parameter pairs through mediawiki4s's `Wiki[Future]` raw tier (`wiki.request` of an
+  `ApiRequest`) and hand back the body; Play JSON parsing of the DSL's responses stays. Edit and
+  upload in `SinglePageQuery` go through mediawiki4s's typed `Edit` and `Upload`. About 0.5–1k
+  lines. Removes Pekko HTTP, `http-extensions`, the retry library and the two-step login, and
+  brings `maxlag`, retries of outright refusals, write pacing, token repair and error decoding.
+- B. Full typed wrapper: translate every DSL class to generated params and every response through
+  the bindings into `Page`/`Image`. About 3.5k lines, hard to keep faithful (scalawiki flattens
+  every result into `Page`), and mostly a test of the wrapper, not of mediawiki4s. Rejected.
+- C. No wrapper: freeze scalawiki-core on 2.13. Rejected: drops goals 1 and 3.
+
+The coverage check (why 2) is done by wlx's port onto typed bindings (phase 3), which uses
+exactly what wlx needs, rather than by the wrapper.
+
+### wlxjury during the move
+
+- **Freeze on a last 2.13 release (chosen by the owner).** wlxjury pins to it and moves to
+  Scala 3 later.
+- Cross-build 2.13 and 3 through phase 1: buys time only until phase 2. Rejected.
+- wlxjury to Scala 3 first: makes scalawiki wait. Rejected.
+
+### wlx's concurrency style
+
+- **Stay on `Future` (chosen by the owner, for the least change first).** `Wiki[Future]` with
+  core's `futureRuntime`; pagers read with `all`/`foldLeft` (or a Pekko `Source` where streaming
+  helps). The `ImageQuery` and `MonumentQuery` traits keep their `Future` signatures, so
+  `Statistics`, the reports and the specs that fake those traits stay as they are.
+- Direct style on ox (`Wiki[Identity]`, `par`, `pager.flow`): the style of mediawiki4s's own bots.
+  Deferred, possibly later.
+
+## Constraints
+
+- `master` takes changes through pull requests only, squash-merged; an agent never merges without
+  the owner's approval of that pull request; every review thread is answered and resolved
+  (mediawiki4s's rules, applied here).
+- **Releases** follow wlxjury's plan (`docs/plans/2026-11-03-ci-and-scalawiki-packages.md` in
+  wlxjury): versions from plain tags without `v` (`0.7.0-M1`, `0.7.0`) through sbt-dynver
+  (`dynverVTagPrefix := false`); a publish workflow on tag push checks that the version is exactly
+  the tag and not a snapshot, runs the tests and publishes to GitHub Packages with `GITHUB_TOKEN`;
+  no snapshots are published; a published version is never moved or deleted; the root aggregate
+  and `scalawiki-bots` are not published.
+- **mediawiki4s is released before phase 2** (owner's decision): a published scalawiki cannot
+  depend on a git commit, so phase 2 depends on mediawiki4s's first release (`v0.1.0` or a
+  milestone) through mediawiki4s's release process (`docs/releasing.md` there; the owner's steps).
+- The server (wlm.org.ua) runs `scripts/server/wlx-daily.sh` daily and `wlx-resync.sh` weekly
+  from the fat jar, today built from the `daily-server-run` branch. It needs JDK 21 installed
+  before phase 1 is deployed. Its `secrets.env` holds `SCALAWIKI_LOGIN`/`SCALAWIKI_PASSWORD`
+  (a bot password) and may hold `SCALAWIKI_USER_AGENT`. wlxjury runs on the same server, on
+  Java 17.
+- Wikimedia API etiquette: serial requests. Today `application.conf` caps Pekko's pool at 2
+  connections; mediawiki4s's `WikiConfig.maxConcurrent` defaults to 1 and paces writes by
+  `writeInterval`.
+- **Dates (proposed, the owner's to confirm):** phases 2 and 3 are deployed before the WLE season
+  (May 2027); nothing is deployed during a contest's upload month or the weeks its daily reports
+  are watched (WLE in May, WLM in September and October).
+
+## Phases
+
+Each phase is one or more pull requests, gets its own implementation plan, and ends with the
+acceptance check below. A phase is deployed to the server before the next one starts.
+
+### Phase 0: housekeeping and the last 2.13 release
+
+1. Merge #733 (stable gallery order; already running on `daily-server-run`) and #734 (no account
+   names or personal paths; moves the User-Agent contact to `SCALAWIKI_USER_AGENT`), each after
+   the owner approves it. After #733 the server builds from `master`, and `daily-server-run` is
+   retired. #734 needs the server's environment updated as its description says.
+2. Merge #728 as it is (Java 17 baseline, anonymous tests, live specs off by default, `sbt-bintray`
+   and dead resolvers gone): the last 2.13 release must run on wlxjury's Java 17.
+3. The publishing change of wlxjury's plan: sbt-dynver, `publishTo` GitHub Packages, the publish
+   workflow, `publish / skip` for the root and `scalawiki-bots`, `pomIncludeRepository := false`.
+   `http-extensions` is published, since `scalawiki-core`'s POM depends on it.
+4. Tag the last 2.13 release (`0.7.0`, after a `0.7.0-M1` if wlxjury wants to try it first) and
+   pin wlxjury to it (a wlxjury pull request). `0.7.x` stays the 2.13 line: a fix wlxjury needs
+   before its own move to Scala 3 is a `0.7.x` tag from a `0.7.x` branch.
+5. Close with a comment, branches kept: #678 (its commits are already on master), #652 (DuckDB,
+   an experiment), #393 (SQL dumps, conflicting since 2023).
+6. Close the Scala Steward pull requests (about 37) with a note: phase 1 replaces most of those
+   dependencies. Steward resumes on the Scala 3 build.
+7. `fory` and `streams` stay parked. The local checkout is already on `master`; `fory` holds two
+   commits that are not on `origin/fory`: "improvements" (2026-05-19) and the May `CLAUDE.md`
+   draft with three CSV-cache plans. "improvements" carries a personal User-Agent contact and an
+   account name, so before `fory` is pushed those are removed from it. It also has two fixes that
+   `master` lacks: an HTML "You are making too many requests" body read as `ratelimited` and
+   retried (3 tries, 5 s apart), and Pekko's `max-response-reason-length = 512`. They are
+   cherry-picked to `master` only if the daily run meets those failures before phase 2, which
+   replaces both.
+
+### Phase 1: JDK 21 and Scala 3.9, no behaviour change
+
+`-release:21`, CI on JDK 21 only, the `initialize` guard asking for 21. Scala 3.9.0 for every
+module, the bots included, no cross-build. Version line `0.8.x`. Known work:
+
+- Play JSON 2.9 (`com.typesafe.play`) → `org.playframework` play-json 3.x.
+- ficus (Scala 2 only) → Typesafe Config read directly.
+- Twirl 1.5 → `org.playframework.twirl` 2.x (`finance/SecretaryBot`).
+- specs2 4 → specs2 5 for Scala 3; specs2-mock is gone in 5, so the specs that use `mock[...]`
+  get small hand-written fakes.
+- `Manifest` in `Cmd.byType`, implicit conversions (`pimpFuture`, `WithBot`, `CookieJar`),
+  Unicode arrows, procedure syntax, `JavaConverters`, `mapValues`.
+- Every other library checked for a Scala 3 artifact (chronoscala, softwaremill retry,
+  better-files, scala-chart, scala-csv, scallop, POI converters, xwiki blame); one without is
+  replaced by the Java library under it (JFreeChart for scala-chart) or by a few lines of code.
+- The jar's path changes (`target/scala-3.9.0/`): `run-stats.*` and the server scripts find it.
+
+The public API keeps its names and shapes, so that wlxjury's move to Scala 3 needs only its own
+syntax fixes (see "wlxjury's surface").
+
+### Phase 2: scalawiki-core over mediawiki4s (transport swap)
+
+Starts once mediawiki4s's first release is published. `MwBotImpl` holds a `Wiki[Future]` built
+from the site's endpoint and a `WikiConfig`:
+
+- `get`/`post(Map)` → `wiki.request(ApiRequest(...))`, the body returned as today's `String`.
+  `post` keeps a request posted. The pipeline adds `format=json`, `formatversion=2` and
+  `errorformat=plaintext`; the DSL's parsers must read `formatversion=2` (or the request asks for
+  what the parsers expect): which one is the builder's call, checked against the fixtures.
+- `login`: `LoginInfo.fromEnv()` → `Credentials.BotPassword`, read from `SCALAWIKI_LOGIN` and
+  `SCALAWIKI_PASSWORD`, and also from `MEDIAWIKI4S_BOT_USER`/`_PASSWORD`; `login(user, password)`
+  keeps working (a bot password). A bot built with `loginInfo = None` stays anonymous.
+  `SCALAWIKI_USER_AGENT` → the `WikiConfig` User-Agent, else `MEDIAWIKI4S_USER_AGENT`.
+- `token`/`invalidateToken` → the session's wallet; callers that pass a token stop needing one.
+- `SinglePageQuery.edit` → the `Edit` binding (`bot`, the base timestamp and revision kept);
+  `upload` → `Upload` (fixes the duplicate `assert` key and the hard-coded `image/jpeg`).
+- `DryRun` → `WikiConfig.dryRun` with an `onDryRun` that writes `dry-run/<host>/<title>.wiki`
+  exactly as today, so the acceptance check keeps working.
+- `pageText` (index.php `action=raw`) and `getByteArray(url)` are not API calls: plain sttp GETs on
+  the same backend and User-Agent.
+- `WriteWatcher` keeps its quiescence role (waiting for the reports' background writes); its
+  concurrency gate may go, since the `Wiki` paces writes. `AsyncGate` stays.
+- `CachedBot` and `Cache` are removed; wlx's two uses (`Statistics.scala` for ukwiki,
+  `ImageDbProvider.getImageQuery` for Commons) become live bots. Consequence: the list of contest
+  files hosted on ukwiki is fetched fresh each run, where today the server's 14-day expiry of
+  `http-cache/` can leave it two weeks stale. `MwBot.cache` (the per-domain bot memo wlxjury
+  uses) is a different thing and stays.
+- Removed: Pekko HTTP, `http-extensions`, the retry library, `MwBot.system` and the global bot
+  memo's blocking; `log: LoggingAdapter` becomes an SLF4J logger. Pekko leaves the build unless
+  something outside the HTTP layer still needs it.
+- Core's MockServer and `TestHttpClient` specs keep checking the HTTP level through the new
+  transport, moved to mediawiki4s-testkit's `ScriptedBackend` where they faked `HttpClient`.
+- The bots run on this wrapper unchanged.
+
+### Phase 3: wlx on typed bindings, and decline
+
+wlx stops calling the DSL and `MwBot` and uses `Wiki[Future]` bindings directly, behind its
+unchanged `ImageQuery` and `MonumentQuery` traits, mapping rows to scalawiki's `Image`, `Page`
+and `Revision` at that boundary (the WLX logic in `Image` and Sweble template parsing stay in
+scalawiki). This covers all of wlx: `Statistics` and its reports, and the other entry points
+(`ListUpdater`, `ListFileNSRemover`, `RatingListFiller` and `--fill-lists-rating`,
+`KatotthMonumentListCreator`, `SubsetCreator`, `Checker`, `CampaignList`).
+
+| wlx need | mediawiki4s |
+|---|---|
+| contest files by category or file template | `wiki.query.generator(CategoryMembers(…) / EmbeddedIn(…)).prop(Info()).prop(Revisions(ids ++ content ++ timestamp ++ user ++ userid)).prop(ImageInfo(timestamp ++ user ++ size ++ metadata ++ mediatype)).pages` |
+| cheap sweeps (id + latest revision) | the same generators with `Revisions(ids ++ timestamp)` |
+| files by page id in batches | `wiki.query.pageIds(…)` (the engine splits by the multi-value limit) |
+| deleted-file check | `pageIds` read for `Missing` |
+| category sizes | `CategoryInfo` |
+| original uploader | `ImageInfo.history(title, user)` |
+| author renames | `Users.byNames`, `Revisions` content of `User talk:` |
+| monument lists | `EmbeddedIn` generator with `Revisions` content (ns 0 and 4) |
+| a list as of a date | `Revisions.historyById` with `rvstart` |
+| report pages | `Edit` with `bot` (`wiki.pages.save` cannot set `bot` yet: a mediawiki4s PR adds it) |
+| list rewrites (`PageUpdater`) | `wiki.pages.edit` (conflicts read again and retried) |
+| charts | `Upload` |
+
+Every need the bindings lack becomes a mediawiki4s pull request and release first (generated
+inputs and hand-written code in separate pull requests, as its rules say), then the wlx change.
+
+The public signatures wlxjury uses from wlx (`MonumentQuery`, `CampaignList`, the wlx DTOs) keep
+their shapes; what changes is how they are implemented. Where a signature takes an `MwBot`
+(`WithBot`), it keeps an overload that does.
+
+`StatParams` and `RateConfig` move from scallop to decline (`com.monovore::decline`), with the
+same option names, defaults, `--verbose` pre-scan and `--resync-only` validation, so the server
+scripts do not change. The bots' one scallop user (`PageGenerators` with `Replace`) and
+`CachedBot.main` (gone in phase 2) leave too, so scallop leaves the build. Exit statuses and
+Ctrl-C handling may use mediawiki4s-cli's `cli` package (`ExitStatus`, `StopSignal`) where it
+fits; that is the builder's call.
+
+Specs that use canned API JSON (`ImageQueryApiSpec`, `CampaignListSpec`,
+`AuthorsContributedSpec`) are rewritten on `ScriptedBackend` with sanitised fixtures;
+`WlmUaListsSpec`, the one live spec, stays off by default. The entry points that write
+(`ListUpdater`, `KatotthMonumentListCreator`, the list fills) are checked by scripted specs and by
+a dry run each.
+
+### Phase 4: bots
+
+All bots stay, on Scala 3 (phase 1) and on the wrapper (phase 2). A bot that is revived is ported
+to mediawiki4s's bindings like wlx, in a phase of its own.
+
+## wlxjury's surface
+
+The parts of scalawiki wlxjury uses, which phases 1–3 keep by name and shape (wlxjury's own move
+to Scala 3 adapts only its syntax): `MwBot.fromHost(host, loginInfo = …)`, `MwBot.cache`,
+`bot.login(user, password)`, the Action DSL (`dto.cmd`), `json.Parser`, `MonumentQuery`,
+`CampaignList` and `WithBot`, and the wlx DTOs. The list is taken from wlxjury's imports at the
+start of phase 1 and checked again at the end of each phase by compiling wlxjury's uses against
+the new build (a scratch branch of wlxjury on Scala 3, not merged).
+
+## Acceptance check (every phase)
+
+Run by the agent, locally, anonymously and read-only (proposed; the owner's to confirm):
+
+1. The owner provides a copy of the server's `csv-cache/` (images and monuments); it is copied
+   into two scratch folders.
+2. The previous phase's jar and the new jar run back to back, each on its own copy, with
+   `--dry-run --dry-run-dir {dir}`: the WLM Ukraine daily command, the weekly `--resync-only`
+   command, and a WLE Ukraine run (`-c wle-ua`).
+3. `diff -r` of the two dry-run folders and the two `csv-cache/` copies. Expected differences only:
+   - phase 2 onwards, the ukwiki-hosted files (fresh instead of up to 14 days stale);
+   - edits made on the wikis between the two runs.
+
+   Any other difference is explained before the phase is deployed.
+4. The owner deploys (JDK 21 before phase 1, `secrets.env` changes) and watches the first real
+   daily run (its publish summary and log).
+
+`--images-from-csv` is not used for this: it switches the monument cache off and so turns the
+monument lists into a full live fetch.
+
+## Issues closed along the way
+
+Phase 2: #2 (MediaWiki error responses), #3 (swallowed exceptions), #52 (error handling),
+#43/#44 (hangs, Pekko's max-open-requests), #47 (edits saved too often: write pacing and
+`maxlag`), #49 (response caching: closed as not needed). Phase 3: #236 (another command-line
+parser; decline instead), #18 (`paraminfo` parser: mediawiki4s's generator), #11 and #41 (the
+query DSL and Play JSON, for wlx). The rest are reviewed in phase 0 and closed or kept.
+
+## Left to the builder
+
+- The order of the Scala 3 fixes inside phase 1 (a 2.13 `-Xsource:3` pass first, or not).
+- Whether the DSL's parsers move to `formatversion=2` or the transport asks for the old format.
+- Fakes versus other test doubles where specs2-mock goes.
+- Whether `WriteWatcher`'s gate goes in phase 2.
+- Whether `0.7.0-M1` precedes `0.7.0` (wlxjury's preference).
+
+## Next steps (not planned)
+
+- wlx in direct style on ox, in two stages (query layer, then orchestration).
+- wlxjury on Scala 3 and the `0.8.x` line.
+- `scalawiki-dumps` producing mediawiki4s's shared model records (`mediawiki4s-model`), as the
+  mediawiki4s design's addendum on other sources describes.
+- Deprecating scalawiki-core's DSL once nothing in this repository or wlxjury uses it.
+- A home for wlx: here, or under mediawiki4s's `bots/`.
