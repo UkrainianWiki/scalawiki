@@ -6,11 +6,18 @@
 #
 #   scripts/compare/compare-runs.sh --old {jar} --new {jar} --cache {csv-cache dir} --out {dir}
 #       [--scenarios cached,resync,fresh,wle] [--wle-year {year}] [--allow-extra {host}={n}]...
+#       [--http-cache {dir}] [--cache-removed]
 #
 # Scenarios (default: all four, in this order):
 #   cached  wlx-daily.sh --dry-run on a copy of --cache, three runs per jar, old and new
 #           alternating, the median of each metric compared;
 #   resync  wlx-resync.sh --dry-run on a copy of --cache, once per jar;
+#   (cached and resync start from a request cache, as the server's runs find the one the
+#   runs before left: CachedBot keeps http-cache/, and wlx-daily.sh prunes it at 14 days.
+#   Each run gets its own copy of --http-cache, a copy of the server's, when given; else
+#   each jar first makes one unmeasured warm-up run, {out}/warm/{old|new}-1/, the daily
+#   command on a copy of --cache, and each run gets a copy of that run's http-cache/.
+#   The fresh and wle runs start without one.)
 #   fresh   wlx-daily.sh --dry-run on an empty csv-cache/, once per jar, old then new:
 #           every year is fetched from Commons, which takes hours;
 #   wle     run-stats.sh --campaign wle-ua --year {wle-year} --regional-stat --authors-stat
@@ -19,11 +26,13 @@
 #
 # Each run gets a fresh folder {out}/{scenario}/{old|new}-{n}/ with copies of
 # scripts/server/wlx-daily.sh, scripts/server/wlx-resync.sh and run-stats.sh, its own
-# csv-cache/, and after the run its dry-run/, logs/, time.txt (/usr/bin/time -v) and
+# csv-cache/ (and http-cache/, see above), and after the run its dry-run/, logs/, time.txt (/usr/bin/time -v) and
 # exit.txt (the exit status). Runs go one after another, never two at once.
 # After each scenario the first old and new runs' dry-run/ and csv-cache/ are compared
 # (diff -r) and summarize.py writes the scenario's table; everything goes to
-# {out}/report.md. --allow-extra is passed on to summarize.py (known extra API requests).
+# {out}/report.md. --allow-extra is passed on to summarize.py (known extra API requests),
+# and so is --cache-removed (the new jar has no request cache: the old jar's cache hits
+# are allowed as requests).
 #
 # Exit status: 0 within budget, 1 if a run failed, 2 if over budget (the worst scenario's).
 #
@@ -42,7 +51,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 
 usage() {
-  sed -n '7,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '7,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 64
 }
 
@@ -51,19 +60,22 @@ fail() {
   exit 64
 }
 
-old_jar="" new_jar="" cache="" out=""
+old_jar="" new_jar="" cache="" out="" http_cache=""
 scenarios="cached,resync,fresh,wle"
 wle_year=$(( $(date +%Y) - 1 ))
 allow_extra=()
+cache_removed=()
 while (( $# > 0 )); do
   case "$1" in
     --old) old_jar="${2:-}"; shift 2 || usage ;;
     --new) new_jar="${2:-}"; shift 2 || usage ;;
     --cache) cache="${2:-}"; shift 2 || usage ;;
+    --http-cache) http_cache="${2:-}"; shift 2 || usage ;;
     --out) out="${2:-}"; shift 2 || usage ;;
     --scenarios) scenarios="${2:-}"; shift 2 || usage ;;
     --wle-year) wle_year="${2:-}"; shift 2 || usage ;;
     --allow-extra) allow_extra+=(--allow-extra "${2:-}"); shift 2 || usage ;;
+    --cache-removed) cache_removed=(--cache-removed); shift ;;
     -h|--help) usage ;;
     *) fail "unknown argument: $1" ;;
   esac
@@ -73,6 +85,7 @@ done
 [[ -f "$old_jar" ]] || fail "--old: no such file: $old_jar"
 [[ -f "$new_jar" ]] || fail "--new: no such file: $new_jar"
 [[ -d "$cache" ]] || fail "--cache: no such directory: $cache"
+[[ -z "$http_cache" || -d "$http_cache" ]] || fail "--http-cache: no such directory: $http_cache"
 [[ "$wle_year" =~ ^[0-9]{4}$ ]] || fail "--wle-year: not a year: $wle_year"
 if [[ -e "$out" ]] && [[ -n "$(ls -A "$out")" ]]; then
   fail "--out: $out exists and is not empty"
@@ -99,6 +112,7 @@ mkdir -p "$out"
 old_jar="$(realpath "$old_jar")"
 new_jar="$(realpath "$new_jar")"
 cache="$(realpath "$cache")"
+[[ -z "$http_cache" ]] || http_cache="$(realpath "$http_cache")"
 out="$(realpath "$out")"
 report="$out/report.md"
 
@@ -124,10 +138,11 @@ jar_line() {
   echo
 } > "$report"
 
-# One run: a fresh folder, the scripts, the cache, the command under /usr/bin/time.
+# One run: a fresh folder, the scripts, the caches, the command under /usr/bin/time.
 run_one() {
   local scenario="$1" side="$2" n="$3" jar="$4"
   local run="$out/$scenario/$side-$n"
+  local seed="${http_cache:-$out/warm/$side-1/http-cache}"
   mkdir -p "$run/logs"
   cp "$repo/scripts/server/wlx-daily.sh" "$repo/scripts/server/wlx-resync.sh" "$run/"
   if [[ -n "$override" ]]; then
@@ -140,10 +155,16 @@ run_one() {
   if [[ "$scenario" != fresh ]]; then
     cp -a "$cache/." "$run/csv-cache/"
   fi
+  if [[ "$scenario" == cached || "$scenario" == resync ]]; then
+    mkdir "$run/http-cache"
+    if [[ -d "$seed" ]]; then
+      cp -a "$seed/." "$run/http-cache/"
+    fi
+  fi
 
   local java_opts='-Xmx1g' cmd
   case "$scenario" in
-    cached|fresh) cmd=("$run/wlx-daily.sh" --dry-run) ;;
+    warm|cached|fresh) cmd=("$run/wlx-daily.sh" --dry-run) ;;
     resync) cmd=("$run/wlx-resync.sh" --dry-run) ;;
     wle)
       # run-stats.sh directly: the server scripts would add this option themselves
@@ -203,7 +224,31 @@ note_status() {
   fi
 }
 
+# The warm-up runs of the request cache, once per jar, before the first scenario that
+# uses them; not measured.
+warmed=0
+warm_up() {
+  (( warmed == 0 )) || return 0
+  warmed=1
+  if [[ -n "$http_cache" ]]; then
+    echo "Request cache: each cached and resync run starts from a copy of the given http-cache/." >> "$report"
+    echo >> "$report"
+    return 0
+  fi
+  run_one warm old 1 "$old_jar"
+  run_one warm new 1 "$new_jar"
+  {
+    echo "Request cache: one unmeasured warm-up run per jar (warm/old-1, warm/new-1, exit"
+    echo "$(cat "$out/warm/old-1/exit.txt") and $(cat "$out/warm/new-1/exit.txt")); each cached and resync run starts"
+    echo "from a copy of its jar's warm-up http-cache/."
+    echo
+  } >> "$report"
+}
+
 for scenario in "${scenario_list[@]}"; do
+  if [[ "$scenario" == cached || "$scenario" == resync ]]; then
+    warm_up
+  fi
   case "$scenario" in
     cached)
       for n in 1 2 3; do
@@ -220,7 +265,8 @@ for scenario in "${scenario_list[@]}"; do
   status=0
   python3 -I "$here/summarize.py" --scenario "$scenario" \
     --old "$out/$scenario"/old-* --new "$out/$scenario"/new-* \
-    ${allow_extra[@]+"${allow_extra[@]}"} >> "$report" || status=$?
+    ${allow_extra[@]+"${allow_extra[@]}"} ${cache_removed[@]+"${cache_removed[@]}"} \
+    >> "$report" || status=$?
   note_status "$status"
   {
     echo
