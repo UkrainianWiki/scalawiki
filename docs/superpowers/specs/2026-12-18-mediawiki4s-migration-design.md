@@ -29,8 +29,8 @@ Why:
 - scalawiki-core's `MwBot` API kept, its HTTP, login, retry and error handling done by mediawiki4s.
 - wlx's queries and writes on mediawiki4s's typed bindings, on `Future`.
 - wlx's options on decline, with the same option names.
-- The daily and weekly server runs never broken; each phase is checked by comparing its dry-run
-  output with the previous phase's.
+- The daily and weekly server runs never broken, and never slower or hungrier; each phase is
+  checked by comparing its dry-run output, run time and memory with the previous phase's.
 
 ## Non-goals
 
@@ -279,6 +279,50 @@ Run by the agent, locally, anonymously and read-only (proposed; the owner's to c
 
 `--images-from-csv` is not used for this: it switches the monument cache off and so turns the
 monument lists into a full live fetch.
+
+## Performance check (every phase)
+
+wlx is tuned for run time and memory, both on a fresh run (no `csv-cache/`: every year fetched
+and parsed) and on a cached run (the daily case: CSVs read, the current year synced). Each phase
+shows it made neither worse, in the same session as the acceptance check, on the same machine:
+
+- **Scenarios:**
+  - **cached**: the WLM Ukraine daily command on a copy of the server's `csv-cache/`, three runs
+    per jar, the median compared;
+  - **cached resync**: the weekly `--resync-only` command, once per jar;
+  - **fresh**: the daily command with an empty `csv-cache/` (all years from 2012), once per jar,
+    the two jars one after the other, never at once (API etiquette).
+- **JVM options as on the server:** `-Xmx1g -XX:+ExitOnOutOfMemoryError
+  -XX:+UseStringDeduplication` and the headless and encoding flags of `run-stats.sh`. A run that
+  fails with `OutOfMemoryError` under them fails the check.
+- **Measured per run:** wall time (`/usr/bin/time -v`, which also gives the process's maximum
+  RSS); wlx's own `Memory:` line (heap peak, max after GC, GC count and time, process peak RSS);
+  the time of each progress phase (`Progress.phase`/`phaseF`: fetching monument lists, fetching
+  images, generating reports, publishing); and the number of API requests per wiki. The new build
+  logs every API request as today's does, so the counts compare.
+- **Budgets (proposed, the owner's to confirm):** max after GC and process peak RSS no more than
+  5 % above the previous phase; wall time and each phase's time no more than 10 % above (live
+  wikis add noise, hence the median of three for the cached run); no more API requests than
+  before, except the known extra ones (from phase 2, the ukwiki file list fetched each run). A
+  run over budget is explained or fixed before the phase is deployed.
+- **Reported** as one table per phase (old, new, change) in the phase's pull request.
+- **Dry runs send no writes,** so write pacing is not in these numbers: after deployment the
+  first week of real daily runs is compared with the week before from the server's logs (run
+  time and the `Memory:` line), the publishing phase in particular.
+
+Two rules keep the numbers:
+
+- **Rows are folded as they arrive.** wlx maps each page or row of a mediawiki4s pager to its
+  `Image` or monument (slim for past years, through the shared `ValuePool`) inside
+  `foldLeft`/streaming, and never collects a year's raw rows first (`pager.all` only for small
+  reads). A raw row with revision content and image metadata is many times the size of its slim
+  `Image`.
+- **The wrapper and the bindings are configured to today's request pattern:** reads with at most
+  the concurrency of today's pool (`application.conf`: 2 connections per host;
+  `WikiConfig.maxConcurrent`), and a `writeInterval` chosen so that publishing takes no longer
+  than today unless the owner accepts slower, politer writes (mediawiki4s's default
+  `writeInterval` is 10 s, which alone adds about 10 s per published page). `maxlag` waits are real-run time
+  and show up only in the post-deployment comparison.
 
 ## Issues closed along the way
 
