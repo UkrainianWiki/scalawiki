@@ -271,6 +271,11 @@ scalawiki/
                         # that has them, to skip the first full fetch
 ```
 
+**Upgrading a server** from a jar built before `SCALAWIKI_USER_AGENT` existed: add it to
+`secrets.env` before the new jar's first run. The old jar's default User-Agent carried a
+contact; the new default names only the project page, so without the variable the bot
+sends no operator contact.
+
 Use a bot password (`Special:BotPasswords`) made for the server alone, with only
 the edit grants, so it can be revoked without touching other setups. Try it with
 `./wlx-daily.sh --dry-run` (output under `dry-run/`), then add to `crontab -e`:
