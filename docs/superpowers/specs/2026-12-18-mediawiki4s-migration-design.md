@@ -250,6 +250,16 @@ writing those rows back with FastCSV gives the same bytes (quoting, separators, 
 encoding); a difference is settled in FastCSV's settings, never by rewriting the caches.
 scala-csv then leaves the build. mediawiki4s itself has no CSV code and takes none.
 
+FastCSV is chosen partly for speed, and wlx reads large cache files (the all-images file of WLM
+UA is the largest), so the switch is measured on its own, as a commit of its own with nothing
+else in it: the performance check's cached scenario (whose time is mostly reading the caches)
+on the jar before and after that commit, and a read benchmark of every file of the server's
+`csv-cache/` copy with each library (wall time, the median of three runs after a warm-up, and
+peak heap; one JVM per library and file, the same `-Xmx1g` as the server). The results go in
+`docs/migration/perf/phase-3.md`, the benchmark's script with them. The switch is kept only when
+neither number is worse than the performance check's budget (time +10 %, memory +5 %); a gain is
+recorded, not required.
+
 Specs that use canned API JSON (`ImageQueryApiSpec`, `CampaignListSpec`,
 `AuthorsContributedSpec`) are rewritten on `ScriptedBackend` with sanitised fixtures;
 `WlmUaListsSpec`, the one live spec, stays off by default. The entry points that write
