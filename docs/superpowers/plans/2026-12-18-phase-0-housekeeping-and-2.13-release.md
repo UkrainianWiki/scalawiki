@@ -33,12 +33,12 @@
 
 ---
 
-### Task 1: Land #733 (stable gallery order); the branch `daily-server-run` is no longer needed
+### Task 1: Land #733 (stable gallery order); the branch `daily-server-run` is kept
 
 **Files:** none changed by the agent (pull request #733, branch `stable-gallery-order`).
 
 **Interfaces:**
-- Produces: `master` containing `d568c97e`'s change (`ImageDbProvider` keeps a refetched image in its cached position); the branch `daily-server-run` no longer needed (the daily server job itself is unchanged).
+- Produces: `master` containing `d568c97e`'s change (`ImageDbProvider` keeps a refetched image in its cached position); the branch `daily-server-run` kept (the owner's decision: plans, docs and history refer to it); the daily server job itself is unchanged.
 
 - [ ] **Step 1: Check the pull request is ready**
 
@@ -52,9 +52,9 @@ Expected: `MERGEABLE`, every check `SUCCESS` or `NEUTRAL`, every review thread r
 Run: `git fetch origin && git diff origin/master origin/daily-server-run --stat`
 Expected: no output (the two merge commits of `daily-server-run` carry only #733 and changes already on `master`).
 
-- [ ] **Step 4: Before anything is deleted, build the baseline jar** that Task 7 needs if the owner cannot provide the deployed one: a scratch worktree at `origin/daily-server-run` (`d568c97e`), `sbt scalawiki-wlx/assembly`, the jar kept outside the repository.
+- [ ] **Step 4: Build the baseline jar** that Task 7 needs if the owner cannot provide the deployed one: a scratch worktree at `origin/daily-server-run` (`d568c97e`), `sbt scalawiki-wlx/assembly`, the jar kept outside the repository.
 
-- [ ] **Step 5: Ask the owner** to build the server jar from `master` from now on and whether `daily-server-run` may be deleted; delete it only on that answer (`git push origin --delete daily-server-run`).
+- [ ] **Step 5: Ask the owner** to build the server jar from `master` from now on. `daily-server-run` is kept, not deleted (the owner's decision, 2026-12-18: plans, docs and history refer to it).
 
 ### Task 2: Land `page-categories` (wlxjury's pinned commits)
 
