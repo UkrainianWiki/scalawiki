@@ -28,6 +28,9 @@ mkdir -p logs dry-run/uk.wikipedia.org
   echo "2026-12-18 03:00:03.000 INFO  [main] o.s.w.stat.progress.Progress - DONE  Fetching monument lists (0.1s)"
 } >> logs/scalawiki.log
 printf '%s\n' "$page" > "dry-run/uk.wikipedia.org/Example page.wiki"
+# CachedBot's request cache: each run adds one entry to what it found
+mkdir -p http-cache
+echo "entry" >> http-cache/entries.txt
 if [[ "$jar_exit" == 0 ]]; then
   memory="Memory: heap peak 120 MB, max after GC 80 MB, limit 1024 MB (committed 200 MB); GC: 5 collections, 0.1 s, process peak RSS 300 MB"
   echo "$memory" >&2
@@ -56,7 +59,7 @@ class CompareRunsTest(unittest.TestCase):
             f.write(text)
         return path
 
-    def compare(self, old_jar, new_jar):
+    def compare(self, old_jar, new_jar, *extra):
         env = dict(os.environ)
         env["COMPARE_RUN_STATS_OVERRIDE"] = self.fake
         # must never reach a run (the script unsets them); not a real credential
@@ -64,7 +67,7 @@ class CompareRunsTest(unittest.TestCase):
         env["SCALAWIKI_PASSWORD"] = "unused"
         args = [
             SCRIPT, "--old", old_jar, "--new", new_jar, "--cache", self.cache,
-            "--out", self.out, "--scenarios", "cached",
+            "--out", self.out, "--scenarios", "cached", *extra,
         ]
         result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=300)
         report = os.path.join(self.out, "report.md")
@@ -106,6 +109,43 @@ class CompareRunsTest(unittest.TestCase):
                     opts = f.read()
                 self.assertIn("-Xmx1g", opts)
                 self.assertIn("-XX:+ExitOnOutOfMemoryError", opts)
+
+    def test_cached_runs_start_from_a_warmed_request_cache(self):
+        old = self.write("old.jar", "exit=0\npage=old text\n")
+        new = self.write("new.jar", "exit=0\npage=new text\n")
+        result, report = self.compare(old, new)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        for side in ("old", "new"):
+            warm = os.path.join(self.out, "warm", f"{side}-1")
+            with open(os.path.join(warm, "http-cache", "entries.txt"), encoding="utf-8") as f:
+                self.assertEqual(f.read().count("entry"), 1, warm)
+            for n in (1, 2, 3):
+                run = self.run_folder(side, n)
+                # a copy of the warm-up's cache, then the run's own entry
+                with open(os.path.join(run, "http-cache", "entries.txt"), encoding="utf-8") as f:
+                    self.assertEqual(f.read().count("entry"), 2, run)
+        # the warm-up is not measured
+        self.assertIn("Old: 3 run(s), new: 3 run(s)", report)
+        self.assertIn("warm-up", report)
+
+    def test_cached_runs_start_from_a_given_request_cache(self):
+        old = self.write("old.jar", "exit=0\npage=old text\n")
+        new = self.write("new.jar", "exit=0\npage=new text\n")
+        given = os.path.join(self.tmp, "http-cache")
+        os.makedirs(given)
+        self.write(os.path.join("http-cache", "entries.txt"), "entry\nentry\nentry\n")
+        result, report = self.compare(old, new, "--http-cache", given)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "warm")))
+        for side in ("old", "new"):
+            for n in (1, 2, 3):
+                run = self.run_folder(side, n)
+                with open(os.path.join(run, "http-cache", "entries.txt"), encoding="utf-8") as f:
+                    self.assertEqual(f.read().count("entry"), 4, run)
+        # the given copy is never written to
+        with open(os.path.join(given, "entries.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read().count("entry"), 3)
+        self.assertIn("a copy of the given http-cache/", report)
 
     def test_failed_new_run(self):
         old = self.write("old.jar", "exit=0\npage=same text\n")
