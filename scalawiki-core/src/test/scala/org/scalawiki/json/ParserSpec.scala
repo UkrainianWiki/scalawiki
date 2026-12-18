@@ -2,8 +2,8 @@ package org.scalawiki.json
 
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.cmd.query.list.{EmbeddedIn, ListParam}
-import org.scalawiki.dto.cmd.query.prop.{LangLinks, LlLimit, Prop, Revisions}
-import org.scalawiki.dto.cmd.query.{PageIdsParam, Query, TitlesParam}
+import org.scalawiki.dto.cmd.query.prop.{Categories, ClLimit, LangLinks, LlLimit, Prop, Revisions}
+import org.scalawiki.dto.cmd.query.{PageIdsParam, Query, RedirectsParam, TitlesParam}
 import org.scalawiki.dto.{MwException, Page}
 import org.scalawiki.util.TestUtils._
 import org.specs2.matcher.MatchResult
@@ -115,6 +115,49 @@ class ParserSpec extends Specification {
         "nl" -> "Artikel",
         "pt" -> "Artigo"
       )
+    }
+
+    "parse page categories" in {
+      val s =
+        """{"continue": {"clcontinue": "11|Lakes_in_Armenia", "continue": "||"},
+          | "query": {"pages": {
+          |   "11": {"pageid": 11, "ns": 6, "title": "File:Lake.jpg", "categories": [
+          |     {"ns": 14, "title": "Category:Images from Wiki Loves Earth 2026"},
+          |     {"ns": 14, "title": "Category:Images from Wiki Loves Earth 2026 in Armenia"}]},
+          |   "12": {"pageid": 12, "ns": 6, "title": "File:Desert.jpg"}}}}""".stripMargin
+
+      val action = Action(Query(Prop(Categories(ClLimit("max"))), PageIdsParam(Seq(11, 12))))
+      action.pairs.toMap === Map("action" -> "query", "prop" -> "categories", "cllimit" -> "max", "pageids" -> "11|12")
+
+      val parser = new Parser(action)
+      val pages = parser.parse(s).get
+
+      pages.map(p => p.title -> p.categories).toMap === Map(
+        "File:Lake.jpg" -> Seq(
+          "Category:Images from Wiki Loves Earth 2026",
+          "Category:Images from Wiki Loves Earth 2026 in Armenia"
+        ),
+        "File:Desert.jpg" -> Nil
+      )
+      parser.continue === Map("clcontinue" -> "11|Lakes_in_Armenia", "continue" -> "||")
+    }
+
+    "parse the pages redirects resolve to" in {
+      val s =
+        """{"query": {"redirects": [{"from": "File:Old.jpg", "to": "File:New.jpg"}],
+          | "pages": {"5": {"pageid": 5, "ns": 6, "title": "File:New.jpg"}}}}""".stripMargin
+
+      val action = Action(Query(TitlesParam(Seq("File:Old.jpg")), RedirectsParam()))
+      action.pairs.toMap === Map("action" -> "query", "titles" -> "File:Old.jpg", "redirects" -> "")
+      Action(Query(TitlesParam(Seq("File:Old.jpg")), RedirectsParam(false))).pairs.toMap.contains("redirects") must beFalse
+
+      new Parser(action).parse(s).get.map(p => p.id -> p.title) === Seq(Some(5L) -> "File:New.jpg")
+    }
+
+    "merge the categories of a page split by continue" in {
+      val first = Page(Some(11L), Some(6), "File:Lake.jpg", categories = Seq("Category:A"))
+      val next = Page(Some(11L), Some(6), "File:Lake.jpg", categories = Seq("Category:B"))
+      first.appendLists(next).categories === Seq("Category:A", "Category:B")
     }
 
     "parse mwerror" in {
