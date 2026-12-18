@@ -24,6 +24,11 @@ jobs:
           cache: sbt
       - name: Install sbt
         uses: sbt/setup-sbt@ecad189dd245444b9ae0a0cd5922fd938b88906f # v1.5.12
+      # The build-comparison tool (scripts/compare): its end-to-end tests need GNU time.
+      - name: Comparison tool tests
+        run: |
+          [ -x /usr/bin/time ] || sudo apt-get install -y --no-install-recommends time
+          python3 -I -m unittest discover -s scripts/compare -p 'test_*.py'
       # Anonymous: never pass SCALAWIKI_LOGIN / SCALAWIKI_PASSWORD (or other wiki credentials)
       # to any job; the build makes tests ignore them anyway (scalawiki.anonymous).
       # Live-wiki specs stay skipped: no -Dscalawiki.live=true here.
