@@ -125,8 +125,8 @@ acceptance check below. A phase is deployed to the server before the next one st
 
 1. Merge #733 (stable gallery order; already running on `daily-server-run`) and #734 (no account
    names or personal paths; moves the User-Agent contact to `SCALAWIKI_USER_AGENT`), each after
-   the owner approves it. After #733 the server builds from `master`, and `daily-server-run` is
-   retired. #734 needs the server's environment updated as its description says.
+   the owner approves it. After #733 the server jar is built from `master`, and the branch `daily-server-run` is
+   deleted (the daily server job itself is unchanged). #734 needs the server's environment updated as its description says.
 2. Merge #728 as it is (Java 17 baseline, anonymous tests, live specs off by default, `sbt-bintray`
    and dead resolvers gone): the last 2.13 release must run on wlxjury's Java 17.
 3. The publishing change of wlxjury's plan: sbt-dynver, `publishTo` GitHub Packages, the publish

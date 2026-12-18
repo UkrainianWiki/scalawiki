@@ -33,12 +33,12 @@
 
 ---
 
-### Task 1: Land #733 (stable gallery order) and retire `daily-server-run`
+### Task 1: Land #733 (stable gallery order); the branch `daily-server-run` is no longer needed
 
 **Files:** none changed by the agent (pull request #733, branch `stable-gallery-order`).
 
 **Interfaces:**
-- Produces: `master` containing `d568c97e`'s change (`ImageDbProvider` keeps a refetched image in its cached position); `daily-server-run` no longer needed.
+- Produces: `master` containing `d568c97e`'s change (`ImageDbProvider` keeps a refetched image in its cached position); the branch `daily-server-run` no longer needed (the daily server job itself is unchanged).
 
 - [ ] **Step 1: Check the pull request is ready**
 
