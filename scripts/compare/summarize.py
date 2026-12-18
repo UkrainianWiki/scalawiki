@@ -2,7 +2,7 @@
 """Compare the run folders of two wlx builds for one scenario.
 
     python3 -I scripts/compare/summarize.py --scenario {name} --old {dir}... --new {dir}...
-        [--allow-extra {host}={n}]... [--memory-budget 5] [--time-budget 10]
+        [--allow-extra {host}={n}]... [--cache-removed] [--memory-budget 5] [--time-budget 10]
 
 Writes one markdown section to stdout and exits 0 when the new build is within budget,
 1 when any run failed (so no numbers are compared), 2 when a metric is over budget.
@@ -14,12 +14,16 @@ A run folder (see compare-runs.sh) holds:
              logs/scalawiki.log (with its rolled scalawiki.*.log.gz), from which come
              wlx's "Memory:" line (MemoryStats.report), the phase times
              ("DONE  {label} ({secs}s)", Progress.emitDone) and the API requests per host
-             ("{host} GET url:" and "{host} POST equivalent to:", MwBotImpl).
+             ("{host} GET url:" and "{host} POST equivalent to:", MwBotImpl), and the
+             hits of the request cache per host ("cached {host} POST equivalent to:",
+             CachedBot), which sent nothing.
 
 A run that exited non-zero, ran out of memory or has no "Memory:" line is failed and never
 reported as numbers. Budgets: max after GC and maximum RSS at most --memory-budget % above
 the old build, wall time and every phase at most --time-budget % above, API requests per
-host at most the old count plus --allow-extra. A difference under 1 s of time or 10 MB of
+host at most the old count plus --allow-extra (and, with --cache-removed, for a new build
+without the request cache, plus the old build's cache hits at that host; cache hits are
+reported, never budgeted). A difference under 1 s of time or 10 MB of
 memory is never over budget (noise on tiny values). The median of several runs is compared,
 metric by metric. Standard library only.
 """
@@ -49,6 +53,7 @@ DONE_RE = re.compile(r" - DONE  (.+) \((\d+(?:[.,]\d+)?)s\)\s*$")
 # The logback pattern ends with "{logger} - {msg}"; a cache hit ("cached {host} POST ...")
 # is not a request and does not match.
 REQUEST_RE = re.compile(r" - ([A-Za-z0-9.-]+) (?:GET url|POST equivalent to): ")
+CACHE_HIT_RE = re.compile(r" - cached ([A-Za-z0-9.-]+) POST equivalent to: ")
 # A count in a label, "Fetching all-time images (1234 files)", is not part of the phase.
 LABEL_COUNT_RE = re.compile(r"\((\d+)((?: [^)]*)?)\)")
 
@@ -66,6 +71,7 @@ class Run:
     process_rss_mb: "int | None" = None
     phases: dict = dataclasses.field(default_factory=dict)
     requests: dict = dataclasses.field(default_factory=dict)
+    cache_hits: dict = dataclasses.field(default_factory=dict)
 
 
 def _number(text):
@@ -139,6 +145,9 @@ def read_run(path):
             elif m := REQUEST_RE.search(line):
                 host = m.group(1)
                 run.requests[host] = run.requests.get(host, 0) + 1
+            elif m := CACHE_HIT_RE.search(line):
+                host = m.group(1)
+                run.cache_hits[host] = run.cache_hits.get(host, 0) + 1
 
     if memory:
         run.heap_peak_mb = int(memory.group(1))
@@ -178,6 +187,9 @@ def median_run(runs):
     requests = {}
     for host in dict.fromkeys(host for r in runs for host in r.requests):
         requests[host] = _median([r.requests.get(host, 0) for r in runs], low=True)
+    cache_hits = {}
+    for host in dict.fromkeys(host for r in runs for host in r.cache_hits):
+        cache_hits[host] = _median([r.cache_hits.get(host, 0) for r in runs], low=True)
     return Run(
         path=", ".join(os.path.basename(r.path) for r in runs),
         failed="; ".join(failures) or None,
@@ -190,6 +202,7 @@ def median_run(runs):
         process_rss_mb=_median([r.process_rss_mb for r in runs], low=True),
         phases=phases,
         requests=requests,
+        cache_hits=cache_hits,
     )
 
 
@@ -220,7 +233,7 @@ def _over(old, new, budget_percent, floor):
     return new > old * (1 + budget_percent / 100) and new - old > floor
 
 
-def compare(old, new, memory_budget, time_budget, allow_extra):
+def compare(old, new, memory_budget, time_budget, allow_extra, cache_removed=False):
     """Rows (metric, old, new, change, verdict) and the status: 0 within budget, 2 over."""
     rows = []
 
@@ -254,14 +267,26 @@ def compare(old, new, memory_budget, time_budget, allow_extra):
 
     for host in list(old.requests) + [h for h in new.requests if h not in old.requests]:
         o, n = old.requests.get(host, 0), new.requests.get(host, 0)
-        allowed = allow_extra.get(host, 0)
+        extra = allow_extra.get(host, 0)
+        hits = old.cache_hits.get(host, 0) if cache_removed else 0
+        allowed = extra + hits
         if n > o + allowed:
             verdict = OVER
         elif n > o:
-            verdict = f"ok (allowed +{allowed})"
+            if not hits:
+                detail = ""
+            elif not extra:
+                detail = ": old cache hits"
+            else:
+                detail = f": {extra} extra, {hits} old cache hits"
+            verdict = f"ok (allowed +{allowed}{detail})"
         else:
             verdict = OK
         rows.append((f"requests to {host}", str(o), str(n), f"{n - o:+d}", verdict))
+
+    for host in list(old.cache_hits) + [h for h in new.cache_hits if h not in old.cache_hits]:
+        o, n = old.cache_hits.get(host, 0), new.cache_hits.get(host, 0)
+        rows.append((f"cache hits at {host}", str(o), str(n), f"{n - o:+d}", NOT_BUDGETED))
 
     status = 2 if any(row[4] == OVER for row in rows) else 0
     return rows, status
@@ -277,7 +302,8 @@ def _allow_extra(values):
     return allowed
 
 
-def _section(scenario, old_runs, new_runs, memory_budget, time_budget, allow_extra):
+def _section(scenario, old_runs, new_runs, memory_budget, time_budget, allow_extra,
+             cache_removed=False):
     lines = [f"## {scenario}", ""]
     failed = [r for r in old_runs + new_runs if r.failed]
     if failed:
@@ -294,13 +320,15 @@ def _section(scenario, old_runs, new_runs, memory_budget, time_budget, allow_ext
         return lines, 1
 
     old, new = median_run(old_runs), median_run(new_runs)
-    rows, status = compare(old, new, memory_budget, time_budget, allow_extra)
+    rows, status = compare(old, new, memory_budget, time_budget, allow_extra, cache_removed)
     median = "the median of each metric" if max(len(old_runs), len(new_runs)) > 1 else "one run each"
     lines += [
         f"Old: {len(old_runs)} run(s), new: {len(new_runs)} run(s); {median}. "
         f"Budgets: memory +{memory_budget:g} %, time +{time_budget:g} %"
         + (", extra requests " + ", ".join(f"{h} +{n}" for h, n in allow_extra.items())
            if allow_extra else "")
+        + ("; cache removed: the old build's cache hits are allowed as requests"
+           if cache_removed else "")
         + ".",
         "",
         "| metric | old | new | change | verdict |",
@@ -320,6 +348,8 @@ def main(argv):
     parser.add_argument("--old", nargs="+", required=True, metavar="DIR")
     parser.add_argument("--new", nargs="+", required=True, metavar="DIR")
     parser.add_argument("--allow-extra", action="append", metavar="HOST=N")
+    parser.add_argument("--cache-removed", action="store_true",
+                        help="the new build has no request cache (phase 2 on)")
     parser.add_argument("--memory-budget", type=float, default=5.0, metavar="PERCENT")
     parser.add_argument("--time-budget", type=float, default=10.0, metavar="PERCENT")
     args = parser.parse_args(argv)
@@ -328,7 +358,8 @@ def main(argv):
     old_runs = [read_run(p) for p in args.old]
     new_runs = [read_run(p) for p in args.new]
     lines, status = _section(
-        args.scenario, old_runs, new_runs, args.memory_budget, args.time_budget, allow_extra
+        args.scenario, old_runs, new_runs, args.memory_budget, args.time_budget, allow_extra,
+        args.cache_removed,
     )
     print("\n".join(lines))
     return status

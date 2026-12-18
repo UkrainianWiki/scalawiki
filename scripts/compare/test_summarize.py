@@ -122,6 +122,34 @@ class SummarizeTest(unittest.TestCase):
         status, text = run_main(args + ["--allow-extra", "uk.wikipedia.org=3"])
         self.assertEqual(status, 0, text)
 
+    def test_reads_cache_hits(self):
+        run = summarize.read_run(fixture("ok-old"))
+        # "cached {host} POST equivalent to:" (CachedBot): a hit, not a request
+        self.assertEqual(run.cache_hits, {"commons.wikimedia.org": 1})
+        self.assertNotIn("cached", run.requests)
+
+    def test_cache_hits_reported_not_budgeted(self):
+        status, text = run_main(
+            ["--scenario", "cached", "--old", fixture("ok-old"), "--new", fixture("ok-new")]
+        )
+        self.assertEqual(status, 0, text)
+        self.assertIn("| cache hits at commons.wikimedia.org | 1 | 1 | +0 | not budgeted |", text)
+
+    def test_cache_removed(self):
+        # The new build has no request cache: the old build's hit becomes a request.
+        copies = RunCopies(self)
+        new = copies.copy("ok-new")
+        copies.replace(new, r"org\.scalawiki\.cache\.CachedBot - cached commons", "org.scalawiki.MwBotImpl - commons")
+        args = ["--scenario", "cached", "--old", fixture("ok-old"), "--new", new]
+
+        status, text = run_main(args)
+        self.assertEqual(status, 2, text)
+
+        status, text = run_main(args + ["--cache-removed"])
+        self.assertEqual(status, 0, text)
+        self.assertIn("ok (allowed +1: old cache hits)", text)
+        self.assertIn("cache removed", text)
+
     def test_failed_run(self):
         status, text = run_main(
             ["--scenario", "cached", "--old", fixture("ok-old"), "--new", fixture("failed-exit")]

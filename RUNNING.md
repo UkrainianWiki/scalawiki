@@ -325,14 +325,24 @@ dry-run output, the caches, the time, the memory and the API requests.
 ```
 scripts/compare/compare-runs.sh --old old.jar --new new.jar \
   --cache /path/to/csv-cache-copy --out /path/to/compare-out \
-  [--scenarios cached,resync,fresh,wle] [--wle-year 2025] [--allow-extra uk.wikipedia.org=1]
+  [--scenarios cached,resync,fresh,wle] [--wle-year 2025] [--allow-extra uk.wikipedia.org=1] \
+  [--http-cache /path/to/http-cache-copy] [--cache-removed]
 ```
 
 Each run gets a fresh folder `{out}/{scenario}/{old|new}-{n}/` with copies of
 `wlx-daily.sh`, `wlx-resync.sh` and `run-stats.sh`, its own copy of `--cache`
 (the original is never touched), and after the run its `dry-run/`, `logs/`,
 `time.txt` (`/usr/bin/time -v`) and `exit.txt`. Runs go one after another,
-never two at once. The scenarios (all four by default):
+never two at once.
+
+The `cached` and `resync` runs also start from a request cache, `http-cache/`,
+as the server's runs find the one earlier runs left (`CachedBot` keeps it;
+`wlx-daily.sh` deletes entries older than 14 days): each run gets its own copy
+of `--http-cache`, a copy of the server's, or without it a copy of what one
+unmeasured warm-up run per jar (`{out}/warm/{old|new}-1/`, the daily command)
+left. The `fresh` and `wle` runs start without one.
+
+The scenarios (all four by default):
 
 | scenario | command | runs |
 |----------|---------|------|
@@ -357,12 +367,16 @@ run on its own over run folders (`--scenario {name} --old {dir}... --new {dir}..
 * each progress phase's time from the `DONE  {label} ({secs}s)` lines of
   `logs/scalawiki.log`;
 * the API requests per wiki, the `{host} GET url:` and `{host} POST equivalent
-  to:` lines of `logs/scalawiki.log`.
+  to:` lines of `logs/scalawiki.log`;
+* the request cache's hits per wiki, its `cached {host} POST equivalent to:`
+  lines: they sent nothing, so they are not requests, and they are reported,
+  not budgeted.
 
 Budgets: max after GC and maximum RSS at most 5 % above the old jar
 (`--memory-budget`), wall time and each phase at most 10 % above
 (`--time-budget`), and no more API requests per wiki than before, except those
-`--allow-extra {host}={n}` names. A difference under 1 s or 10 MB is never over
+`--allow-extra {host}={n}` names, and, with `--cache-removed` (a new jar without
+the request cache), the old jar's cache hits at that wiki. A difference under 1 s or 10 MB is never over
 budget. A run that exited non-zero, ran out of memory or wrote no `Memory:`
 line is reported as failed, never as numbers. Exit status: 0 within budget,
 1 if a run failed, 2 if over budget (64 for a wrong command line).
