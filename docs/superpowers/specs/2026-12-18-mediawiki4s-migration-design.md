@@ -307,8 +307,9 @@ and parsed) and on a cached run (the daily case: CSVs read, the current year syn
 shows it made neither worse, in the same session as the acceptance check, on the same machine:
 
 - **Scenarios:**
-  - **cached**: the WLM Ukraine daily command on a copy of the server's `csv-cache/`, three runs
-    per jar, the median compared;
+  - **cached**: the WLM Ukraine daily command on a copy of the server's `csv-cache/` and of its
+    `http-cache/` (`CachedBot`'s request cache, pruned at 14 days), each run on its own copies,
+    three runs per jar, the median compared;
   - **cached resync**: the weekly `--resync-only` command, once per jar;
   - **fresh**: the daily command with an empty `csv-cache/` (all years from 2012), once per jar,
     the two jars one after the other, never at once (API etiquette).
@@ -324,6 +325,9 @@ shows it made neither worse, in the same session as the acceptance check, on the
   5 % above the previous phase; wall time and each phase's time no more than 10 % above (live
   wikis add noise, hence the median of three for the cached run); no more API requests than
   before, except the known extra ones (from phase 2, the ukwiki file list fetched each run). A
+  request the old jar answered from `http-cache/` (a `cached {host} POST` line, counted apart)
+  is a request once phase 2 removes that cache, so from phase 2 the budget is the old jar's
+  requests plus its cache hits. A
   run over budget is explained or fixed before the phase is deployed.
 - **Reported** as one table per phase (old, new, change) in the phase's pull request.
 - **Dry runs send no writes,** so write pacing is not in these numbers: after deployment the

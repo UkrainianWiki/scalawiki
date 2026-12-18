@@ -136,7 +136,7 @@ Expected: all tests pass, `WlmUaListsSpec` skipped; `javap -v` of any class unde
   - `scripts/compare/compare-runs.sh --old {jar} --new {jar} --cache {csv-cache dir} --out {dir} [--scenarios cached,resync,fresh,wle] [--wle-year {year}]` → `{out}/report.md`; exit 0 within budget, 1 if a run failed, 2 if over budget.
   - A run folder: `{out}/{scenario}/{old|new}-{n}/` holding the copied scripts, its `csv-cache/`, `dry-run/`, `logs/`, `time.txt` (`/usr/bin/time -v` output) and `exit.txt` (the exit status).
   - `python3 -I scripts/compare/summarize.py --scenario {name} --old {dir}... --new {dir}... [--allow-extra {host}={n}]... [--memory-budget 5] [--time-budget 10]` → a markdown section on stdout; exit 0/1/2 as above.
-  - The metrics' sources, which later phases must keep emitting in the same form: wall time and maximum RSS from `time.txt` (`Elapsed (wall clock) time`, `Maximum resident set size (kbytes)`); the `Memory: heap peak … MB, max after GC … MB, limit … MB (committed … MB); GC: … collections, … s, process peak RSS … MB` line (`MemoryStats.report`); phase times from `DONE  {label} ({secs}s)` lines (`Progress.emitDone`); API requests per host from the `{host} GET url:` and `{host} POST equivalent to:` lines (`MwBotImpl.get`/`post`).
+  - The metrics' sources, which later phases must keep emitting in the same form: wall time and maximum RSS from `time.txt` (`Elapsed (wall clock) time`, `Maximum resident set size (kbytes)`); the `Memory: heap peak … MB, max after GC … MB, limit … MB (committed … MB); GC: … collections, … s, process peak RSS … MB` line (`MemoryStats.report`); phase times from `DONE  {label} ({secs}s)` lines (`Progress.emitDone`); API requests per host from the `{host} GET url:` and `{host} POST equivalent to:` lines (`MwBotImpl.get`/`post`); a cache hit's `cached {host} POST equivalent to:` line (`CachedBot.post`) sent nothing and is not a request.
 
 - [ ] **Step 1: Write the failing tests** in `scripts/compare/test_summarize.py`:
   - `test_reads_metrics`: `fixtures/ok-old` gives wall 120.0 s, max RSS 1450 MB, max after GC 610 MB, heap peak 820 MB, GC 41 collections and 2.3 s, phases `{"Fetching monument lists": 12.5, "Fetching images": 61.0, "Generating reports": 30.2}`, requests `{"commons.wikimedia.org": 214, "uk.wikipedia.org": 37}`.
@@ -217,16 +217,18 @@ git commit -m "build: versions from tags, publish releases to GitHub Packages"
 - Create: `docs/migration/perf/phase-0.md` — the comparison report of this task, kept as the baseline for phase 1.
 
 **Interfaces:**
-- Consumes: Task 5's `compare-runs.sh`; the owner's copy of the server's `csv-cache/`.
+- Consumes: Task 5's `compare-runs.sh`; the owner's copies of the server's `csv-cache/` and `http-cache/`.
 - Produces: `docs/migration/perf/phase-0.md`: per scenario, the numbers of the deployed jar and of the release candidate, which phase 1 compares against.
 
-- [ ] **Step 1: Ask the owner for a copy of the server's `csv-cache/`** (images and monuments; WLE Ukraine CSVs if the server has them), placed outside the repository.
+- [ ] **Step 1: Ask the owner for a copy of the server's `csv-cache/`** (images and monuments; WLE Ukraine CSVs if the server has them), placed outside the repository. Ask too for a copy of the server's `http-cache/` (the request cache `CachedBot` keeps; `wlx-daily.sh` prunes it at 14 days): without it the old jar's baseline sends requests the server answers from that cache.
+
+- [ ] **Step 1b: Extend `compare-runs.sh` for the request cache**, in a pull request of its own with its tests (`test_summarize.py`, `test_compare_runs.py`) written first: `--http-cache {dir}` copies that folder into each run's own `http-cache/` (each run its own copy, as `csv-cache/` is), and `summarize.py` reports cache hits per host (`cached {host} POST equivalent to:` lines) as a column of their own beside the requests. From phase 2, where the new jar has no request cache, the request budget is the old jar's requests plus its cache hits, plus the allowed extras.
 
 - [ ] **Step 2: Get the two jars.** `old`: the jar the server runs now, which the owner provides, or else the one Task 1 Step 4 built from `daily-server-run`. `new`: `origin/master` after Tasks 1–6. Each built with `sbt scalawiki-wlx/assembly`.
 
 - [ ] **Step 3: Run the comparison**
 
-Run: `scripts/compare/compare-runs.sh --old {old jar} --new {new jar} --cache {copy} --out {scratch}/phase-0 --scenarios cached,resync,fresh,wle --wle-year 2026`
+Run: `scripts/compare/compare-runs.sh --old {old jar} --new {new jar} --cache {copy} --http-cache {http-cache copy} --out {scratch}/phase-0 --scenarios cached,resync,fresh,wle --wle-year 2026`
 Expected: exit 0. Dry-run differences only from edits made on the wikis between runs (phase 0 changes no report). A difference or an over-budget number is explained in the report before going on.
 
 - [ ] **Step 4: Commit the report** as `docs/migration/perf/phase-0.md` (report text only: no folder listings with local paths), in a pull request; land it (the owner's approval, squash). It is on `master` before the release tag.
