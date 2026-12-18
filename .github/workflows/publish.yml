@@ -49,8 +49,14 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          version="$(sbt -batch -error 'print scalawiki-core/version' | tail -n 1 | tr -d '[:space:]')"
-          snapshot="$(sbt -batch -error 'print scalawiki-core/isSnapshot' | tail -n 1 | tr -d '[:space:]')"
+          # sbt ends its output with a terminal escape (ESC[0J) and no newline, so the last
+          # line is not the value: strip escapes and keep the line that has the value's shape.
+          setting() {
+            sbt -batch -no-colors -Dsbt.supershell=false -error "print scalawiki-core/$1" \
+              | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' | tr -d '\r' | grep -E "$2" | tail -n 1
+          }
+          version="$(setting version '^[0-9]+\.[0-9]+\.[0-9]+')" || true
+          snapshot="$(setting isSnapshot '^(true|false)$')" || true
           [ "$version" = "$TAG" ] || { echo "::error::version $version is not the tag $TAG"; exit 1; }
           [ "$snapshot" = false ] || { echo "::error::$version is a snapshot"; exit 1; }
 
