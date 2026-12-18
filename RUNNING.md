@@ -261,11 +261,20 @@ scalawiki/
   wlx-daily.sh          # from scripts/server
   wlx-resync.sh         # from scripts/server, separate cache-only maintenance
   scalawiki-wlx.jar     # sbt scalawiki-wlx/assembly, renamed
-  secrets.env           # SCALAWIKI_LOGIN=IlyaBot@<bot password name>
+  secrets.env           # SCALAWIKI_LOGIN=<bot account>@<bot password name>
                         # SCALAWIKI_PASSWORD=<bot password>      (chmod 600)
+                        # SCALAWIKI_USER_AGENT="<Bot>/1.0 (<contact page or email>)"
+                        #   required on Wikimedia wikis: the bot's name and the
+                        #   operator's contact (Wikimedia User-Agent policy); the
+                        #   default names only the project page
   csv-cache/            # optional: copy csv-cache/wlm-UA-*.csv from a machine
                         # that has them, to skip the first full fetch
 ```
+
+**Upgrading a server** from a jar built before `SCALAWIKI_USER_AGENT` existed: add it to
+`secrets.env` before the new jar's first run. The old jar's default User-Agent carried a
+contact; the new default names only the project page, so without the variable the bot
+sends no operator contact.
 
 Use a bot password (`Special:BotPasswords`) made for the server alone, with only
 the edit grants, so it can be revoked without touching other setups. Try it with
