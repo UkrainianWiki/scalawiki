@@ -305,6 +305,62 @@ and the JVM exits on an `OutOfMemoryError` so the run fails visibly. Check the
 `Memory:` line in the log: if "max after GC" comes close to the limit, raise it
 in the crontab line, e.g. `JAVA_OPTS=-Xmx1500m $HOME/scalawiki/wlx-daily.sh`.
 
+## Comparing two builds
+
+Before a new jar replaces the server's, `scripts/compare/compare-runs.sh` runs
+the old and the new jar the way the server does and reports what changed: the
+dry-run output, the caches, the time, the memory and the API requests.
+
+```
+scripts/compare/compare-runs.sh --old old.jar --new new.jar \
+  --cache /path/to/csv-cache-copy --out /path/to/compare-out \
+  [--scenarios cached,resync,fresh,wle] [--wle-year 2025] [--allow-extra uk.wikipedia.org=1]
+```
+
+Each run gets a fresh folder `{out}/{scenario}/{old|new}-{n}/` with copies of
+`wlx-daily.sh`, `wlx-resync.sh` and `run-stats.sh`, its own copy of `--cache`
+(the original is never touched), and after the run its `dry-run/`, `logs/`,
+`time.txt` (`/usr/bin/time -v`) and `exit.txt`. Runs go one after another,
+never two at once. The scenarios (all four by default):
+
+| scenario | command | runs |
+|----------|---------|------|
+| `cached` | `wlx-daily.sh --dry-run` on a copy of the cache (the daily case) | three per jar, old and new alternating; the median of each metric is compared |
+| `resync` | `wlx-resync.sh --dry-run` on a copy of the cache (the weekly case) | one per jar |
+| `fresh`  | `wlx-daily.sh --dry-run` on an empty `csv-cache/`: every year since 2012 is fetched from Commons, which **takes hours** | one per jar, old then new |
+| `wle`    | `run-stats.sh --campaign wle-ua --year {wle-year} --regional-stat --authors-stat --special-nominations --dry-run --no-progress` (`--wle-year` defaults to last year) | one per jar |
+
+The runs are **anonymous and publish nothing**: the script unsets
+`SCALAWIKI_LOGIN` and `SCALAWIKI_PASSWORD` and every command has `--dry-run`.
+They use the server's JVM options: `-Xmx1g -XX:+ExitOnOutOfMemoryError` plus
+`run-stats.sh`'s string deduplication, headless and UTF-8 flags.
+
+`{out}/report.md` has, per scenario, the `diff -r` of the first old and new
+runs' `dry-run/` and `csv-cache/` (expected differences: edits made on the wikis
+between the runs; any other is explained before the jar is deployed) and a table
+of old, new and change, from `scripts/compare/summarize.py`, which can also be
+run on its own over run folders (`--scenario {name} --old {dir}... --new {dir}...`):
+
+* wall time and maximum RSS from `time.txt`;
+* wlx's `Memory:` line (heap peak, max after GC, GC count and time);
+* each progress phase's time from the `DONE  {label} ({secs}s)` lines of
+  `logs/scalawiki.log`;
+* the API requests per wiki, the `{host} GET url:` and `{host} POST equivalent
+  to:` lines of `logs/scalawiki.log`.
+
+Budgets: max after GC and maximum RSS at most 5 % above the old jar
+(`--memory-budget`), wall time and each phase at most 10 % above
+(`--time-budget`), and no more API requests per wiki than before, except those
+`--allow-extra {host}={n}` names. A difference under 1 s or 10 MB is never over
+budget. A run that exited non-zero, ran out of memory or wrote no `Memory:`
+line is reported as failed, never as numbers. Exit status: 0 within budget,
+1 if a run failed, 2 if over budget (64 for a wrong command line).
+
+The unit tests (`python3 -I -m unittest discover -s scripts/compare -p
+'test_*.py'`) need no java and no network: they read the sample run folders in
+`scripts/compare/fixtures/` and run `compare-runs.sh` with a stand-in for
+`run-stats.sh` (`COMPARE_RUN_STATS_OVERRIDE`, for the tests only).
+
 ## Cyrillic prints as `?` on Windows
 
 Two things have to speak UTF-8: the JVM's stdout and the console.

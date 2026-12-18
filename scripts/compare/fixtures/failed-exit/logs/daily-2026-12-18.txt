@@ -1,0 +1,4 @@
+Regional statistics: 25 regions, 1234 monuments pictured
+Exception in thread "main" java.io.IOException: Connection reset by peer
+	at org.example.Example.read(Example.java:12)
+Memory: heap peak 512 MB, max after GC 300 MB, limit 1024 MB (committed 700 MB); GC: 20 collections, 1.1 s, process peak RSS 800 MB
