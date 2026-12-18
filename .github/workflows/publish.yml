@@ -1,0 +1,66 @@
+# Publishes http-extensions, scalawiki-core, scalawiki-dumps and scalawiki-wlx (Scala 2.13) to
+# GitHub Packages when a version tag is pushed: `git tag -a 0.7.0-M1 -m 0.7.0-M1 <commit>`,
+# then `git push origin 0.7.0-M1`. A version is published once and never replaced: a fix is a
+# new tag. The packages are linked to this repository and inherit its (public) visibility.
+name: Publish
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+*']   # 0.7.0, 0.7.0-M1, 0.7.1-RC1; plain, like the 0.6.x tags
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Actions by commit SHA, the release tag in the comment (as in ci.yml).
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0   # sbt-dynver reads the tags
+          persist-credentials: false
+
+      - name: Setup JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17   # the baseline (build.sbt compiles with -release:17)
+          cache: sbt
+
+      - name: Install sbt
+        uses: sbt/setup-sbt@ecad189dd245444b9ae0a0cd5922fd938b88906f # v1.5.12
+
+      - name: The version is the tag
+        # The version must equal the pushed tag, and not be a snapshot (a dirty tree or commits
+        # after the tag): never publish one. With two tags on one commit, git describe may pick
+        # the other one, so "comes from some tag" is not enough. sbt-dynver 5.1.0's
+        # dynverAssertTagVersion is no substitute: it is a setting initializer, not a key
+        # (`sbt dynverAssertTagVersion` is "Not a valid key"), and fails only when no tag is
+        # reachable at all.
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(sbt -batch -error 'print scalawiki-core/version' | tail -n 1 | tr -d '[:space:]')"
+          snapshot="$(sbt -batch -error 'print scalawiki-core/isSnapshot' | tail -n 1 | tr -d '[:space:]')"
+          [ "$version" = "$TAG" ] || { echo "::error::version $version is not the tag $TAG"; exit 1; }
+          [ "$snapshot" = false ] || { echo "::error::$version is a snapshot"; exit 1; }
+
+      # Anonymous: no SCALAWIKI_LOGIN / SCALAWIKI_PASSWORD or other wiki credentials anywhere in
+      # this workflow; live-wiki specs stay off (no -Dscalawiki.live).
+      - name: Test
+        run: sbt -batch test
+
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # publish / skip excludes the aggregate and scalawiki-bots (build.sbt)
+        run: sbt -batch publish

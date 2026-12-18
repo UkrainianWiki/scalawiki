@@ -21,3 +21,21 @@ This library uses [Scala Futures](http://docs.scala-lang.org/overviews/core/futu
   * Fully support [MediaWiki API](https://www.mediawiki.org/wiki/API:Main_page)
   * Support different backends - MediaWiki API, [xml dumps](https://meta.wikimedia.org/wiki/Data_dumps), [MediWiki database](https://www.mediawiki.org/wiki/Manual:Database_layout). Support copying data between backends (importing and exporting xml dumps to database, storing data retrived by MediaWiki API to xml dumps or database).
   * Good test coverage
+
+# Using a release
+
+Releases are published to GitHub Packages (Maven) from plain version tags (`0.7.0-M1`, `0.7.0`): `http-extensions`, `scalawiki-core`, `scalawiki-dumps` and `scalawiki-wlx`, for Scala 2.13. Add the resolver and the dependency:
+
+```scala
+resolvers += "GitHub Packages (scalawiki)" at "https://maven.pkg.github.com/UkrainianWiki/scalawiki"
+libraryDependencies += "org.scalawiki" %% "scalawiki-core" % "0.7.0"
+```
+
+GitHub Packages asks for a token even for public packages, and only a **classic** personal access token works with its Maven registry: create one with the `read:packages` scope only, and keep it in `~/.sbt/1.0/github.sbt` (global settings for every sbt build on the machine, outside any repository):
+
+```scala
+credentials += Credentials("GitHub Package Registry", "maven.pkg.github.com",
+  "<your GitHub login>", "<classic PAT with read:packages only>")
+```
+
+To build against a local change instead, run `sbt 'set ThisBuild / version := "0.7.0-SNAPSHOT"' publishLocal` here and depend on `0.7.0-SNAPSHOT`.
