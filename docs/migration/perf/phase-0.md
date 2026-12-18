@@ -24,6 +24,17 @@ adds the request cache). Dry runs, anonymous. This is the baseline phase 1 is co
   yet: it is the owner's call whether it runs for phase 0 or only in phase 1, against the
   same two jars.
 
+How to read the tables:
+
+- The design's memory budget for the process peak RSS is applied to `max RSS`, the process's
+  maximum resident set size as `/usr/bin/time -v` measures it from outside; wlx's own reading of
+  it (`process peak RSS (wlx)`, from its `Memory:` line) is shown beside it, not budgeted twice.
+  Both are within 5 % in every scenario.
+- A difference under 1 s of time or 10 MB of memory is never over budget, whatever its
+  percentage (noise on small values; `summarize.py`, RUNNING.md). Here that applies to one row:
+  "Checking monument lists" in the cached runs, 4.1 s to 4.7 s (+14.6 %, +0.6 s); in the resync
+  runs the same phase took 4.7 s and 5.0 s.
+
 The report as `compare-runs.sh` wrote it:
 
 - old: `baseline-d568c97e.jar` (sha256 d75cf0d9f184)

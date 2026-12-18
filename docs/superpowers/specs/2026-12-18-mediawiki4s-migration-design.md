@@ -321,9 +321,11 @@ shows it made neither worse, in the same session as the acceptance check, on the
   the time of each progress phase (`Progress.phase`/`phaseF`: fetching monument lists, fetching
   images, generating reports, publishing); and the number of API requests per wiki. The new build
   logs every API request as today's does, so the counts compare.
-- **Budgets (proposed, the owner's to confirm):** max after GC and process peak RSS no more than
-  5 % above the previous phase; wall time and each phase's time no more than 10 % above (live
-  wikis add noise, hence the median of three for the cached run); no more API requests than
+- **Budgets (proposed, the owner's to confirm):** max after GC and process peak RSS (the maximum
+  RSS `/usr/bin/time -v` measures; wlx's own reading is shown beside it) no more than 5 % above
+  the previous phase; wall time and each phase's time no more than 10 % above (live wikis add
+  noise, hence the median of three for the cached run); a difference under 1 s or 10 MB is never
+  over budget, whatever its percentage; no more API requests than
   before, except the known extra ones (from phase 2, the ukwiki file list fetched each run). A
   request the old jar answered from `http-cache/` (a `cached {host} POST` line, counted apart)
   is a request once phase 2 removes that cache, so from phase 2 the budget is the old jar's
