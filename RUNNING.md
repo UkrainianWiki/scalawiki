@@ -264,7 +264,9 @@ scalawiki/
   secrets.env           # SCALAWIKI_LOGIN=<bot account>@<bot password name>
                         # SCALAWIKI_PASSWORD=<bot password>      (chmod 600)
                         # SCALAWIKI_USER_AGENT="<Bot>/1.0 (<contact page or email>)"
-                        #   optional; the default names only the project page
+                        #   required on Wikimedia wikis: the bot's name and the
+                        #   operator's contact (Wikimedia User-Agent policy); the
+                        #   default names only the project page
   csv-cache/            # optional: copy csv-cache/wlm-UA-*.csv from a machine
                         # that has them, to skip the first full fetch
 ```
