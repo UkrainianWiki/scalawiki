@@ -8,7 +8,9 @@ ThisBuild / Test / fork := true
 // Specs that read live wikis at volume run only with -Dscalawiki.live=true.
 ThisBuild / Test / javaOptions ++= {
   val anonymous = !sys.props.get("scalawiki.allowTestLogin").contains("true")
-  Seq(s"-Dscalawiki.anonymous=$anonymous") ++ sys.props.get("scalawiki.live").map(v => s"-Dscalawiki.live=$v")
+  Seq(s"-Dscalawiki.anonymous=$anonymous") ++ sys.props
+    .get("scalawiki.live")
+    .map(v => s"-Dscalawiki.live=$v")
 }
 
 // UTF-8 stdout/stderr so Cyrillic in reports/tests isn't mangled to '?'.
@@ -31,15 +33,25 @@ ThisBuild / versionScheme := Some("early-semver")
 // The workflow's GITHUB_TOKEN (packages: write) publishes; a person needs a classic PAT with
 // write:packages in GITHUB_TOKEN to publish by hand. Without a token, publishLocal still works.
 ThisBuild / publishMavenStyle := true
-ThisBuild / publishTo := Some("GitHub Packages" at "https://maven.pkg.github.com/UkrainianWiki/scalawiki")
+ThisBuild / publishTo := Some(
+  "GitHub Packages" at "https://maven.pkg.github.com/UkrainianWiki/scalawiki"
+)
 ThisBuild / credentials ++= sys.env.get("GITHUB_TOKEN").toSeq.map { token =>
-  Credentials("GitHub Package Registry", "maven.pkg.github.com", sys.env.getOrElse("GITHUB_ACTOR", "token"), token)
+  Credentials(
+    "GitHub Package Registry",
+    "maven.pkg.github.com",
+    sys.env.getOrElse("GITHUB_ACTOR", "token"),
+    token
+  )
 }
 // The POMs must not send consumers to this build's resolvers
 ThisBuild / pomIncludeRepository := { _ => false }
 ThisBuild / homepage := Some(url("https://github.com/UkrainianWiki/scalawiki"))
 ThisBuild / scmInfo := Some(
-  ScmInfo(url("https://github.com/UkrainianWiki/scalawiki"), "scm:git:https://github.com/UkrainianWiki/scalawiki.git")
+  ScmInfo(
+    url("https://github.com/UkrainianWiki/scalawiki"),
+    "scm:git:https://github.com/UkrainianWiki/scalawiki.git"
+  )
 )
 
 lazy val isScala213 = settingKey[Boolean]("Is the scala version 2.13.")
@@ -80,8 +92,8 @@ lazy val commonSettings = Seq(
   assembly / assemblyMergeStrategy := {
     case PathList("org", "xmlpull", "v1", xs @ _*) => MergeStrategy.first
     // JPMS module descriptors from multiple deps collide and are irrelevant on the classpath
-    case "module-info.class"                       => MergeStrategy.discard
-    case x if x.endsWith("/module-info.class")     => MergeStrategy.discard
+    case "module-info.class"                   => MergeStrategy.discard
+    case x if x.endsWith("/module-info.class") => MergeStrategy.discard
     case PathList("META-INF", "versions", _, "module-info.class") =>
       MergeStrategy.discard
     case x =>

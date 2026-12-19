@@ -46,9 +46,9 @@ case class RevIdsParam(override val args: Seq[Long])
     extends IdListParameter("revids", "A list of revision IDs to work on")
     with QueryParam[Long]
 
-/** Resolves redirects in titles, pageids and revids, and in the pages a generator returns:
-  * the query answers the pages they point to. The API takes the parameter's presence as
-  * true, so it is left out when false.
+/** Resolves redirects in titles, pageids and revids, and in the pages a generator returns: the
+  * query answers the pages they point to. The API takes the parameter's presence as true, so it is
+  * left out when false.
   */
 case class RedirectsParam(override val arg: Boolean = true)
     extends BooleanParameter("redirects", "Automatically resolve redirects")

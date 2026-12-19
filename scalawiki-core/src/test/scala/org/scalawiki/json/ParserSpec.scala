@@ -127,7 +127,12 @@ class ParserSpec extends Specification {
           |   "12": {"pageid": 12, "ns": 6, "title": "File:Desert.jpg"}}}}""".stripMargin
 
       val action = Action(Query(Prop(Categories(ClLimit("max"))), PageIdsParam(Seq(11, 12))))
-      action.pairs.toMap === Map("action" -> "query", "prop" -> "categories", "cllimit" -> "max", "pageids" -> "11|12")
+      action.pairs.toMap === Map(
+        "action" -> "query",
+        "prop" -> "categories",
+        "cllimit" -> "max",
+        "pageids" -> "11|12"
+      )
 
       val parser = new Parser(action)
       val pages = parser.parse(s).get
@@ -149,7 +154,8 @@ class ParserSpec extends Specification {
 
       val action = Action(Query(TitlesParam(Seq("File:Old.jpg")), RedirectsParam()))
       action.pairs.toMap === Map("action" -> "query", "titles" -> "File:Old.jpg", "redirects" -> "")
-      Action(Query(TitlesParam(Seq("File:Old.jpg")), RedirectsParam(false))).pairs.toMap.contains("redirects") must beFalse
+      Action(Query(TitlesParam(Seq("File:Old.jpg")), RedirectsParam(false))).pairs.toMap
+        .contains("redirects") must beFalse
 
       new Parser(action).parse(s).get.map(p => p.id -> p.title) === Seq(Some(5L) -> "File:New.jpg")
     }
@@ -196,7 +202,8 @@ class ParserSpec extends Specification {
         """{"batchcomplete": "", "query": {"pages": {
           "99999999999": {"pageid": 99999999999, "missing": ""},
           "136018389": {"pageid": 136018389, "ns": 6, "title": "File:X.jpg"}}}}"""
-      val pages = new Parser(Action(Query(PageIdsParam(Seq(99999999999L, 136018389L))))).parse(json).get
+      val pages =
+        new Parser(Action(Query(PageIdsParam(Seq(99999999999L, 136018389L))))).parse(json).get
       pages.flatMap(_.id) === Seq(136018389L)
     }
   }

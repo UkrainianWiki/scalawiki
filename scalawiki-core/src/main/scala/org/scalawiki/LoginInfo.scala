@@ -10,9 +10,9 @@ case class LoginInfoValue(login: String, password: String) extends LoginInfo
 
 object LoginInfo {
 
-  /** Set to `true` (the build sets it for tests) to make [[fromEnv]] ignore the
-    * environment: no bot logs in as `SCALAWIKI_LOGIN` then. A test that must log in
-    * needs `-Dscalawiki.allowTestLogin=true` on sbt's command line, which no CI job sets.
+  /** Set to `true` (the build sets it for tests) to make [[fromEnv]] ignore the environment: no bot
+    * logs in as `SCALAWIKI_LOGIN` then. A test that must log in needs
+    * `-Dscalawiki.allowTestLogin=true` on sbt's command line, which no CI job sets.
     */
   val AnonymousProperty = "scalawiki.anonymous"
 

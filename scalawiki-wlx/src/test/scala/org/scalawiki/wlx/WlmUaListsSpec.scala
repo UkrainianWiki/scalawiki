@@ -6,8 +6,8 @@ import org.scalawiki.wlx.dto.Contest
 import org.scalawiki.wlx.query.MonumentQuery
 import org.specs2.mutable.Specification
 
-/** Reads every WLM-UA monument list from the live uk.wikipedia.org (hundreds of API
-  * requests without a local http-cache/): only with -Dscalawiki.live=true.
+/** Reads every WLM-UA monument list from the live uk.wikipedia.org (hundreds of API requests
+  * without a local http-cache/): only with -Dscalawiki.live=true.
   */
 class WlmUaListsSpec extends Specification {
 

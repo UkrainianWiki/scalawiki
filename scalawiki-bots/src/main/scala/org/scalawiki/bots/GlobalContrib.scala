@@ -55,6 +55,7 @@ class GlobalContrib extends QueryLibrary {
 }
 
 object GlobalContrib {
+
   /** usage: GlobalContrib <user name> */
   def main(args: Array[String]) {
     require(args.length == 1, "usage: GlobalContrib <user name>")
