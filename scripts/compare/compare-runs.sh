@@ -16,7 +16,8 @@
 #   runs before left: CachedBot keeps http-cache/, and wlx-daily.sh prunes it at 14 days.
 #   Each run gets its own copy of --http-cache, a copy of the server's, when given; else
 #   each jar first makes one unmeasured warm-up run, {out}/warm/{old|new}-1/, the daily
-#   command on a copy of --cache, and each run gets a copy of that run's http-cache/.
+#   command on a copy of --cache, and each run gets a copy of that run's http-cache/;
+#   a failed warm-up run fails the cached and resync scenarios, with no numbers.
 #   The fresh and wle runs start without one.)
 #   fresh   wlx-daily.sh --dry-run on an empty csv-cache/, once per jar, old then new:
 #           every year is fetched from Commons, which takes hours;
@@ -262,9 +263,14 @@ for scenario in "${scenario_list[@]}"; do
       ;;
   esac
 
+  # the measured cached and resync runs start from the warm-up runs' request cache
+  warm=()
+  if [[ ( "$scenario" == cached || "$scenario" == resync ) && -d "$out/warm" ]]; then
+    warm=(--warm "$out/warm"/old-1 "$out/warm"/new-1)
+  fi
   status=0
   python3 -I "$here/summarize.py" --scenario "$scenario" \
-    --old "$out/$scenario"/old-* --new "$out/$scenario"/new-* \
+    --old "$out/$scenario"/old-* --new "$out/$scenario"/new-* ${warm[@]+"${warm[@]}"} \
     ${allow_extra[@]+"${allow_extra[@]}"} ${cache_removed[@]+"${cache_removed[@]}"} \
     >> "$report" || status=$?
   note_status "$status"

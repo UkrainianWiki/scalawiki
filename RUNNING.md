@@ -340,7 +340,8 @@ as the server's runs find the one earlier runs left (`CachedBot` keeps it;
 `wlx-daily.sh` deletes entries older than 14 days): each run gets its own copy
 of `--http-cache`, a copy of the server's, or without it a copy of what one
 unmeasured warm-up run per jar (`{out}/warm/{old|new}-1/`, the daily command)
-left. The `fresh` and `wle` runs start without one.
+left; a warm-up run that fails (or runs out of memory) fails the `cached` and
+`resync` scenarios, with no numbers. The `fresh` and `wle` runs start without one.
 
 The scenarios (all four by default):
 
