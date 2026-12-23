@@ -151,19 +151,38 @@ acceptance check below. A phase is deployed to the server before the next one st
 ### Phase 1: JDK 21 and Scala 3.9, no behaviour change
 
 `-release:21`, CI on JDK 21 only, the `initialize` guard asking for 21. Scala 3.9.0 for every
-module, the bots included, no cross-build. Version line `0.8.x`. Known work:
+module, the bots included, no cross-build. Version line `0.8.x`. Known work (from the Scala 3
+readiness survey of 2026-12-24; plan: `docs/superpowers/plans/2026-12-24-phase-1-jdk21-and-scala-3.9.md`):
 
-- Play JSON 2.9 (`com.typesafe.play`) → `org.playframework` play-json 3.x.
-- ficus (Scala 2 only) → Typesafe Config read directly.
-- Twirl 1.5 → `org.playframework.twirl` 2.x (`finance/SecretaryBot`).
-- specs2 4 → specs2 5 for Scala 3; specs2-mock is gone in 5, so the specs that use `mock[...]`
-  get small hand-written fakes.
-- `Manifest` in `Cmd.byType`, implicit conversions (`pimpFuture`, `WithBot`, `CookieJar`),
-  Unicode arrows, procedure syntax, `JavaConverters`, `mapValues`.
-- Every other library checked for a Scala 3 artifact (chronoscala, softwaremill retry,
-  better-files, scala-chart, scala-csv, scallop, POI converters, xwiki blame); one without is
-  replaced by the Java library under it (JFreeChart for scala-chart) or by a few lines of code.
-- The jar's path changes (`target/scala-3.9.0/`): `run-stats.*` and the server scripts find it.
+- sbt 1.10.6 → 1.13.1: Scala 3.8 and later need sbt 1.11.5 or newer.
+- Play JSON 2.9 (`com.typesafe.play`) → `org.playframework` play-json 3.0.6 (same packages).
+- ficus → Typesafe Config read directly. A `ficus_3` exists, but it is built on Scala 3.1.1 and
+  its `ArbitraryTypeReader` (which `MessageBot` uses) is empty.
+- chronoscala, the one library with no Scala 3 artifact, is used only in two specs but is a
+  compile dependency of `scalawiki-core`: `java.time` instead, and the dependency removed.
+- Twirl 1.5 → `org.playframework.twirl` 2.0.9, plugin and API (`finance/SecretaryBot`).
+- scala-chart → JFreeChart 1.0.19 declared directly: no source imports scala-chart; wlx already
+  uses the JFreeChart it brings.
+- specs2 4 → specs2 5.11.0 (built on Scala 3.9). specs2-mock has no Scala 3 artifact in any line,
+  so the 7 specs that mix it in (21 mocks of `MwBot`, `MonumentQuery`, `ImageQuery`) get small
+  hand-written fakes; specs2 5 also drops `must_==` (148 uses, `===` instead), `MatchResult` and
+  `NoLanguageFeatures`. specs2 4.x is published for Scala 3 too; 5 is chosen as the maintained line.
+- Errors on Scala 3: procedure syntax (10 `main` methods in the bots) and `do … while` (2). Unicode
+  arrows, `JavaConverters` and the deprecated `mapValues` only warn on 3.9; they are rewritten
+  anyway, `mapValues` as `.view.mapValues` (still lazy).
+- `Manifest` in `Cmd.byType` still compiles on 3.9 (deprecated) and has no callers; `WithBot` is an
+  implicit value, not a conversion; `CookieJar`'s conversions are private; `pimpFuture` compiles
+  unchanged and stays an `implicit def` (wlxjury imports it by name).
+- Every other library has a Scala 3 artifact at the version in use (better-files, retry,
+  scala-csv, scallop, Pekko, scalacheck, scala-xml); the POI converters and xwiki blame are Java.
+  Pekko stays at 1.0.3 / Pekko HTTP 1.0.1 (wlxjury pins its Pekko to scalawiki's).
+- The jar's path changes (`target/scala-3.9.0/`): `run-stats.*`, the profiling scripts and the
+  docs name it; the server scripts take the jar from `SW_JAR` and need no change.
+
+Everything valid on Scala 2.13 lands on 2.13 first, so the switch pull request holds only what
+needs the new compiler; a 2.13 `-Xsource:3` compile is used once, locally, as a check. The
+phase's check runs the `0.7.0` jar on JDK 17 against the new jar on JDK 21 (the server before and
+after), with a JDK-21-only measurement first to tell the JDK's share from Scala 3's.
 
 The public API keeps its names and shapes, so that wlxjury's move to Scala 3 needs only its own
 syntax fixes (see "wlxjury's surface").
@@ -276,7 +295,10 @@ to mediawiki4s's bindings like wlx, in a phase of its own.
 The parts of scalawiki wlxjury uses, which phases 1–3 keep by name and shape (wlxjury's own move
 to Scala 3 adapts only its syntax): `MwBot.fromHost(host, loginInfo = …)`, `MwBot.cache`,
 `bot.login(user, password)`, the Action DSL (`dto.cmd`), `json.Parser`, `MonumentQuery`,
-`CampaignList` and `WithBot`, and the wlx DTOs. The list is taken from wlxjury's imports at the
+`CampaignList` and `WithBot`, and the wlx DTOs; also (found by the phase 1 survey in wlxjury's 65
+files that import scalawiki) `spray.util.pimpFuture` (`.await`), `http.HttpClient`, `query.DslQuery`
+and `query.SinglePageQuery`, `wikitext.TemplateParser`, `wlx.ImageDB`, `wlx.CountryParser`,
+`wlx.stat.ContestStat` and `wlx.dto.SpecialNomination`. The list is taken from wlxjury's imports at the
 start of phase 1 and checked again at the end of each phase by compiling wlxjury's uses against
 the new build (a scratch branch of wlxjury on Scala 3, not merged).
 
