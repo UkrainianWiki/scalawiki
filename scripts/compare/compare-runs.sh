@@ -80,15 +80,23 @@ scenarios="cached,resync,fresh,wle"
 wle_year=$(( $(date +%Y) - 1 ))
 allow_extra=()
 cache_removed=()
+# A JDK or launcher option given an empty value (an unset variable, say) would fall back
+# to the default silently: refuse it with status 2, as an invalid value.
+not_empty() {
+  if (( $# >= 2 )) && [[ -z "$2" ]]; then
+    echo "compare-runs: $1: empty value" >&2
+    exit 2
+  fi
+}
 while (( $# > 0 )); do
   case "$1" in
     --old) old_jar="${2:-}"; shift 2 || usage ;;
     --new) new_jar="${2:-}"; shift 2 || usage ;;
     --cache) cache="${2:-}"; shift 2 || usage ;;
     --http-cache) http_cache="${2:-}"; shift 2 || usage ;;
-    --old-java) old_java="${2:-}"; shift 2 || usage ;;
-    --new-java) new_java="${2:-}"; shift 2 || usage ;;
-    --old-run-stats) old_run_stats="${2:-}"; shift 2 || usage ;;
+    --old-java) not_empty "$@"; old_java="${2:-}"; shift 2 || usage ;;
+    --new-java) not_empty "$@"; new_java="${2:-}"; shift 2 || usage ;;
+    --old-run-stats) not_empty "$@"; old_run_stats="${2:-}"; shift 2 || usage ;;
     --out) out="${2:-}"; shift 2 || usage ;;
     --scenarios) scenarios="${2:-}"; shift 2 || usage ;;
     --wle-year) wle_year="${2:-}"; shift 2 || usage ;;
@@ -104,7 +112,8 @@ done
 [[ -f "$new_jar" ]] || fail "--new: no such file: $new_jar"
 [[ -d "$cache" ]] || fail "--cache: no such directory: $cache"
 [[ -z "$http_cache" || -d "$http_cache" ]] || fail "--http-cache: no such directory: $http_cache"
-# The absolute path of a --old-java or --new-java value. run-stats.sh falls back to java
+# The absolute, physical path of a --old-java or --new-java value (links resolved, so
+# a `..` after a link names the JDK checked here). run-stats.sh falls back to java
 # from PATH without a bin/java there, which would compare the wrong JDK.
 jdk_home() {
   local option="$1" home="$2"
@@ -112,7 +121,7 @@ jdk_home() {
     echo "compare-runs: $option: no JDK (bin/java) in: $home" >&2
     exit 2
   fi
-  realpath -s "$home"
+  realpath "$home"
 }
 [[ -z "$old_java" ]] || old_java="$(jdk_home --old-java "$old_java")"
 [[ -z "$new_java" ]] || new_java="$(jdk_home --new-java "$new_java")"

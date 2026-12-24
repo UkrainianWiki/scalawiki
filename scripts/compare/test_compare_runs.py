@@ -210,6 +210,30 @@ class CompareRunsTest(unittest.TestCase):
                 self.assertIn(option, result.stderr)
                 self.assertFalse(os.path.exists(self.out), (option, home))
 
+    def test_java_home_through_a_link_and_dot_dot_is_the_validated_one(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        # logical/link points to physical/child, so logical/link/../jdk is physical/jdk;
+        # dropping the .. without resolving the link would give logical/jdk instead
+        physical_jdk = self.fake_jdk(os.path.join("physical", "jdk"))
+        os.makedirs(os.path.join(self.tmp, "physical", "child"))
+        self.fake_jdk(os.path.join("logical", "jdk"))
+        os.symlink(os.path.join(self.tmp, "physical", "child"),
+                   os.path.join(self.tmp, "logical", "link"))
+        home = os.path.join(self.tmp, "logical", "link", "..", "jdk")
+        result, report = self.compare(old, new, "--old-java", home)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        self.assertEqual(self.java_homes("old"), [os.path.realpath(physical_jdk)] * 4)
+
+    def test_empty_option_value_stops_before_any_run(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        for option in ("--old-java", "--new-java", "--old-run-stats"):
+            result, _ = self.compare(old, new, option, "")
+            self.assertEqual(result.returncode, 2, (option, result.stderr))
+            self.assertIn(option, result.stderr)
+            self.assertFalse(os.path.exists(self.out), option)
+
     def launchers(self, side):
         """The run-stats.sh of the side's warm-up run and of its three measured runs."""
         folders = [os.path.join(self.out, "warm", f"{side}-1")]
