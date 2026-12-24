@@ -18,7 +18,7 @@ class FileUtilsSpec extends Specification with BeforeEach {
 
   sequential
 
-  override def before: Fragments = Fragments(step {
+  override def before: Fragments = Fragments(fragmentFactory.step {
     fs = Jimfs.newFileSystem(Configuration.forCurrentPlatform())
     root = mkdir(SFile(fs.getPath(".")) / "parent")
   })

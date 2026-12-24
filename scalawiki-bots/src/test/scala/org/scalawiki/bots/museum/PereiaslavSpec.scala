@@ -52,7 +52,7 @@ class PereiaslavSpec
     ConfigFactory.parseMap(map.asJava)
   }
 
-  override def before: Fragments = Fragments(step {
+  override def before: Fragments = Fragments(fragmentFactory.step {
     fs = Jimfs.newFileSystem(Configuration.forCurrentPlatform())
     sep = fs.getSeparator
     root = mkdir(SFile(fs.getPath(".")) / "data")

@@ -33,7 +33,7 @@ object RatingListFiller {
     * by monument id; monuments that would score nothing are absent.
     *
     * Raters that only a specific kind of upload can earn (the interior-photo
-    * bonus, п. 7.3.5 — see [[Rater.appliesToRegularPhoto]]) are dropped: the list
+    * bonus, п. 7.3.5 — see [[org.scalawiki.wlx.stat.rating.Rater.appliesToRegularPhoto]]) are dropped: the list
     * figure is a hint for a generic photo, and the interior bonus is both
     * conditional on an interior shot and meaningless for monuments with no
     * interior.

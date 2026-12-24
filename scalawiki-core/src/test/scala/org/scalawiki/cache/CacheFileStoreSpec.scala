@@ -10,11 +10,14 @@ import scala.concurrent.Future
 import scala.concurrent.duration._
 
 import org.specs2.mutable.Specification
-import org.specs2.specification.AfterAll
+import org.specs2.specification.AfterSpec
+import org.specs2.specification.core.Fragments
 
-class CacheFileStoreSpec extends Specification with AfterAll {
+class CacheFileStoreSpec extends Specification with AfterSpec {
 
   private val root: File = Files.createTempDirectory("cache-spec").toFile
+
+  override def afterSpec: Fragments = Fragments(fragmentFactory.step(afterAll()))
 
   def afterAll(): Unit = {
     def del(f: File): Unit = {

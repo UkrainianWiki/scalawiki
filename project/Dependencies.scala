@@ -107,8 +107,6 @@ object Dependencies {
       val JacksonV = "2.18.2"
 
       val core = "com.fasterxml.jackson.core" % "jackson-core" % JacksonV
-      val annotations =
-        "com.fasterxml.jackson.core" % "jackson-annotations" % JacksonV
       val databind =
         "com.fasterxml.jackson.core" % "jackson-databind" % JacksonV
     }

@@ -22,7 +22,7 @@ Modules (`build.sbt`):
 
 ```
 sbt compile              # compile all modules
-sbt +test                # run all tests, cross-Scala-version (CI does this: sbt -v +test)
+sbt test                 # run all tests (CI does this: sbt -v test)
 sbt test                 # run all tests against the default Scala version
 sbt scalawiki-wlx/test   # run tests for one module
 sbt "scalawiki-wlx/testOnly org.scalawiki.wlx.MonumentDbSpec"   # run a single spec
@@ -40,7 +40,7 @@ Tests never use a wiki account and stay off the live wikis by default:
 - The forked test JVM gets `-Dscalawiki.anonymous=true`, so `LoginInfo.fromEnv` ignores `SCALAWIKI_LOGIN` / `SCALAWIKI_PASSWORD` (only `sbt -Dscalawiki.allowTestLogin=true` lifts that; no CI job does).
 - Specs that read live wikis at volume (`WlmUaListsSpec`: every WLM-UA 2019 monument list from uk.wikipedia) are skipped unless sbt runs with `-Dscalawiki.live=true`, e.g. `sbt -Dscalawiki.live=true "scalawiki-wlx/testOnly org.scalawiki.wlx.WlmUaListsSpec"`. A new live spec must do the same (`skipAllUnless(sys.props.get("scalawiki.live").contains("true"))`, with the bot and its data `lazy`).
 
-CI (`.github/workflows/ci.yml`) runs `sbt -v +test` on JDK 21 (a one-entry matrix), with actions pinned by commit SHA.
+CI (`.github/workflows/ci.yml`) runs `sbt -v test` on JDK 21 (a one-entry matrix), with actions pinned by commit SHA.
 
 Line endings: `.gitattributes` stores and checks out every text file with LF (`* text=auto eol=lf`), since specs compare multi-line string literals with LF output. A Windows checkout made before it (CRLF files, so `RatingListFillerSpec` / `AuthorsContributedSpec` fail) needs a re-checkout: with a clean tree, `git rm -r --cached -q . && git reset --hard`.
 

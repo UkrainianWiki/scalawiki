@@ -13,7 +13,7 @@ import java.time.ZonedDateTime
   * (`csv-cache/<campaign>-monuments.csv`).
   *
   * Fetching and parsing every monument list page from the wiki is the long pole
-  * of a stats run. Each row here is one [[Monument]] plus the source page it came
+  * of a stats run. Each row here is one [[org.scalawiki.wlx.dto.Monument]] plus the source page it came
   * from and that page's revision id / timestamp when it was cached, so a later
   * run can diff a cheap id+revision sweep against the file and re-fetch only the
   * pages that changed. Mirrors [[ImageCsvExporter]] / [[ImageCsvImporter]] for
@@ -21,7 +21,7 @@ import java.time.ZonedDateTime
   */
 object MonumentDbCache {
 
-  /** Provenance first, then the [[Monument]] fields. `other_params` holds the
+  /** Provenance first, then the [[org.scalawiki.wlx.dto.Monument]] fields. `other_params` holds the
     * open-ended `otherParams` map as a JSON object; `list_config` is not stored
     * (re-attached from the contest config on read). */
   val columns: Seq[String] = Seq(
@@ -123,7 +123,7 @@ object MonumentDbCache {
     }
   }
 
-  /** Read the cache back as one [[MonumentListPage]] per source page (order of
+  /** Read the cache back as one [[org.scalawiki.wlx.query.MonumentQuery.MonumentListPage]] per source page (order of
     * first appearance preserved). Returns `Nil` if the file is absent. */
   def read(path: String, listConfig: ListConfig): Seq[MonumentListPage] = {
     val file = new File(path)
