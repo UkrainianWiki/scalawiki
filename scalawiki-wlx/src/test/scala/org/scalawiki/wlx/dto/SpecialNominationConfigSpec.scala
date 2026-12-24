@@ -41,6 +41,17 @@ class SpecialNominationConfigSpec extends Specification {
       )
     }
 
+    "read cities" in {
+      val read = nominations(
+        """nominations = [{name = "Example", cities = [{name = "Львів", code = "46101"}]}]"""
+      )
+
+      read.map(_.cities.map(city => (city.name, city.code))) === Seq(Seq(("Львів", "46101")))
+      read.map(_.copy(cities = Nil)) === Seq(
+        SpecialNomination("Example", listTemplate = None, pages = Nil)
+      )
+    }
+
     "read empty pages as Nil" in {
       nominations("""nominations = [{name = "Example", pages = []}]""").head.pages === Nil
     }
