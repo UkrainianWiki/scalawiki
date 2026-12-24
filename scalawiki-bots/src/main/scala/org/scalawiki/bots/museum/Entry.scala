@@ -6,7 +6,7 @@ import com.typesafe.config.{
   ConfigRenderOptions,
   ConfigValueFactory
 }
-import net.ceedubs.ficus.FicusConfig
+import org.scalawiki.util.ConfigReads._
 
 case class Diff[T](name: String, before: T, after: T)
 
@@ -219,20 +219,16 @@ object Entry {
     )
   }
 
-  def fromConfig(javaConfig: Config, dir: String) = {
-    import net.ceedubs.ficus.Ficus._
-    val cfg: FicusConfig = javaConfig
+  def fromConfig(cfg: Config, dir: String) = {
+    val article = optString(cfg, "article").getOrElse(dir)
+    val wlmId = optString(cfg, "wlm-id")
 
-    val article = cfg.getOrElse[String]("article", dir)
-    val wlmId = cfg.getAs[String]("wlm-id")
-    val imagesCfg = cfg.as[Seq[FicusConfig]]("images")
-
-    val images = imagesCfg.map { imageCfg =>
-      val path = imageCfg.as[String]("file")
-      val description = imageCfg.getAs[String]("source-description")
-      val uploadTitle = imageCfg.getAs[String]("title")
-      val wikiDescription = imageCfg.getAs[String]("description")
-      val imageWlmId = imageCfg.getAs[String]("wlm-id")
+    val images = configs(cfg, "images").map { imageCfg =>
+      val path = imageCfg.getString("file")
+      val description = optString(imageCfg, "source-description")
+      val uploadTitle = optString(imageCfg, "title")
+      val wikiDescription = optString(imageCfg, "description")
+      val imageWlmId = optString(imageCfg, "wlm-id")
       EntryImage(path, description, uploadTitle, wikiDescription, imageWlmId)
     }
 
