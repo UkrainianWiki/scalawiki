@@ -171,6 +171,26 @@ class SummarizeTest(unittest.TestCase):
         self.assertIn("out of memory", text)
         self.assertNotIn("| wall time |", text)
 
+    def test_failed_warm_up_run(self):
+        # the warm-up run is not measured, but a failed one fails the scenario
+        status, text = run_main(
+            ["--scenario", "cached", "--old", fixture("ok-old"), "--new", fixture("ok-new"),
+             "--warm", fixture("ok-old"), fixture("oom")]
+        )
+        self.assertEqual(status, 1, text)
+        self.assertIn("warm-up", text)
+        self.assertIn("out of memory", text)
+        self.assertNotIn("| wall time |", text)
+        self.assertNotIn("Within budget", text)
+
+    def test_ok_warm_up_runs(self):
+        status, text = run_main(
+            ["--scenario", "cached", "--old", fixture("ok-old"), "--new", fixture("ok-new"),
+             "--warm", fixture("ok-old"), fixture("ok-new")]
+        )
+        self.assertNotEqual(status, 1, text)
+        self.assertIn("| wall time |", text)
+
 
 if __name__ == "__main__":
     unittest.main()
