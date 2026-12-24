@@ -45,12 +45,11 @@ object MemoryStats {
             val info = GarbageCollectionNotificationInfo.from(n.getUserData.asInstanceOf[CompositeData])
             val gc = info.getGcInfo
             val s = sample(
-              info.getGcName,
               info.getGcAction,
               heapUsed(gc.getMemoryUsageBeforeGc),
               heapUsed(gc.getMemoryUsageAfterGc)
             )
-            peakBeforeGc.accumulateAndGet(s.used, (a, b) => math.max(a, b))
+            peakBeforeGc.accumulateAndGet(s.before, (a, b) => math.max(a, b))
             maxAfterGc.accumulateAndGet(s.afterGc, (a, b) => math.max(a, b))
           }
       }
@@ -61,15 +60,15 @@ object MemoryStats {
     }
   }
 
-  /** What one GC notification adds: `used` to the heap peak, `afterGc` to "max
+  /** What one GC notification adds: `before` to the heap peak, `afterGc` to "max
     * after GC" (0: nothing).
     */
-  private[stat] case class Sample(used: Long, afterGc: Long)
+  private[stat] case class Sample(before: Long, afterGc: Long)
 
   private val ConcurrentPause = "end of concurrent GC pause"
 
-  private[stat] def sample(gcName: String, gcAction: String, before: Long, after: Long): Sample =
-    Sample(used = before, afterGc = if (gcAction == ConcurrentPause) 0L else after)
+  private[stat] def sample(gcAction: String, before: Long, after: Long): Sample =
+    Sample(before = before, afterGc = if (gcAction == ConcurrentPause) 0L else after)
 
   private def heapUsed(usage: java.util.Map[String, MemoryUsage]): Long =
     usage.asScala.iterator.collect { case (pool, u) if heapPools.contains(pool) => u.getUsed }.sum
