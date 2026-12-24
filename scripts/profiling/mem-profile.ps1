@@ -52,9 +52,24 @@ if (-not $jdkBin -or -not (Test-Path (Join-Path $jdkBin 'jcmd.exe'))) {
   throw 'mem-profile: no JDK with jcmd found (pass -Jdk or set JAVA_HOME)'
 }
 
-$jar = Get-ChildItem (Join-Path $repo 'scalawiki-wlx\target\scala-3.9.0') -Filter 'scalawiki-wlx-*.jar' -ErrorAction SilentlyContinue |
-  Where-Object { $_.Name -notmatch '(-javadoc|-sources|_2\.1)' } |
-  Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+$targetDir = Join-Path $repo 'scalawiki-wlx\target'
+
+# The folder is named after the full Scala version (scala-3.x.y). Gives the newest
+# fat jar of the one such folder that has any, or nothing; fails when several do.
+function Find-Jar {
+  $found = @(Get-ChildItem -Path $targetDir -Directory -Filter 'scala-3.*' -ErrorAction SilentlyContinue |
+    ForEach-Object {
+      Get-ChildItem -Path $_.FullName -Filter 'scalawiki-wlx-*.jar' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notmatch '(-javadoc|-sources)' } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    })
+  if ($found.Count -gt 1) {
+    throw "mem-profile: fat jars in several folders: $($found.DirectoryName -join ', ') -- delete the stale ones"
+  }
+  if ($found.Count -eq 1) { $found[0].FullName }
+}
+$jar = Find-Jar
 if (-not $jar) { throw 'mem-profile: no fat jar (run: sbt scalawiki-wlx/assembly)' }
 
 if (-not $OutDir) { $OutDir = Join-Path $repo 'profiling-out' }

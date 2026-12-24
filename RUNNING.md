@@ -10,8 +10,10 @@ needed once to build the jar, and never again unless the code changes.
 sbt scalawiki-wlx/assembly
 ```
 
-Output: `scalawiki-wlx/target/scala-3.9.0/scalawiki-wlx-<version>.jar` (~contains
-all dependencies). Rebuild it only after changing the code.
+Output: `scalawiki-wlx/target/scala-<Scala version>/scalawiki-wlx-<version>.jar`
+(~contains all dependencies). Rebuild it only after changing the code. A Scala
+upgrade starts a new `scala-<Scala version>` folder; delete the old one, or the
+wrapper scripts stop because they cannot tell which jar is current.
 
 ## 2. Run it (no sbt)
 
@@ -42,7 +44,7 @@ Or invoke `java` directly:
 ```
 java \
   -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
-  -jar scalawiki-wlx/target/scala-3.9.0/scalawiki-wlx-*.jar \
+  -jar scalawiki-wlx/target/scala-3.*/scalawiki-wlx-*.jar \
   --campaign wlm-ua --year 2024 --regional-stat
 ```
 
