@@ -98,7 +98,7 @@ class PropLangLinksSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val action = Action(
         Query(
@@ -121,7 +121,7 @@ class PropLangLinksSpec extends Specification with MockBotSpec {
 
       val result = bot.run(action).await
 
-      result must have size 2
+      result must haveSize(2)
       val p1 = result.head
       p1.id === Some(6863578)
       p1.title === "Almazna"

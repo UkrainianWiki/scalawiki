@@ -51,7 +51,7 @@ class QuerySpec extends Specification {
 
       val withoutContent = query.revisionsWithoutContent
 
-      withoutContent !=== query
+      withoutContent !== query
 
       // TODO ignore order when comparing
       withoutContent === Query(

@@ -45,7 +45,7 @@ class ListAllUsersSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val action =
         Action(
@@ -58,7 +58,7 @@ class ListAllUsersSpec extends Specification with MockBotSpec {
 
       val result = bot.run(action).map(_.toSeq).await
 
-      result must have size 2
+      result must haveSize(2)
       val users = result.flatMap(_.lastRevisionUser)
       users(0) === User(146308, "!")
       users(1) === User(480659, "! !")
@@ -98,7 +98,7 @@ class ListAllUsersSpec extends Specification with MockBotSpec {
         "continue" -> ""
       )
 
-      val bot = getBot(Seq(HttpStub(query, response1)): _*)
+      val bot = getBot(Seq(HttpStub(query, response1))*)
 
       val action =
         Action(
@@ -111,7 +111,7 @@ class ListAllUsersSpec extends Specification with MockBotSpec {
 
       val result = bot.run(action).map(_.toSeq).await
 
-      result must have size 2
+      result must haveSize(2)
       val users = result.flatMap(_.lastRevisionUser)
       users(0) === new User(
         Some(3634417),
@@ -175,7 +175,7 @@ class ListAllUsersSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val action =
         Action(
@@ -188,7 +188,7 @@ class ListAllUsersSpec extends Specification with MockBotSpec {
 
       val result = bot.run(action).map(_.toSeq).await
 
-      result must have size 4
+      result must haveSize(4)
       val users = result.flatMap(_.lastRevisionUser)
       users(0) === User(146308, "!")
       users(1) === User(480659, "! !")

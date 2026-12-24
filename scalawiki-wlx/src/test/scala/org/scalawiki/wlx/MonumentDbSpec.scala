@@ -2,6 +2,7 @@ package org.scalawiki.wlx
 
 import org.scalawiki.wlx.dto.lists.ListConfig
 import org.scalawiki.wlx.dto.{Contest, Country, Monument}
+import org.specs2.execute.Result
 import org.specs2.mutable.Specification
 
 class MonumentDbSpec extends Specification {
@@ -101,7 +102,7 @@ class MonumentDbSpec extends Specification {
       }
       val mdb = new MonumentDB(contest, monuments)
 
-      monuments.map { m =>
+      Result.foreach(monuments) { m =>
         val actual = mdb.getAdmDivision(m.id)
         actual aka s"${m.city}" must beSome(kyiv)
       }

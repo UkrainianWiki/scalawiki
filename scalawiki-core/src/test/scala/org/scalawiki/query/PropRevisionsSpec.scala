@@ -53,7 +53,7 @@ class PropRevisionsSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val future = bot
         .page("Category:SomeCategory")
@@ -67,7 +67,7 @@ class PropRevisionsSpec extends Specification with MockBotSpec {
 
       val result = future.await
 
-      result must have size 2
+      result must haveSize(2)
 
       result(0) === Page(
         Some(569559L),

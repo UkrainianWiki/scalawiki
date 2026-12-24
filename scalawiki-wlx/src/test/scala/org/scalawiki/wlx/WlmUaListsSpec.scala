@@ -24,7 +24,7 @@ class WlmUaListsSpec extends Specification {
   // lazy: built only when an example runs, so a skipped spec makes no request
   lazy val bot =
     new CachedBot(Site.ukWiki, cacheName + "-wiki", true)
-  lazy val monumentQuery = MonumentQuery.create(contest)(bot)
+  lazy val monumentQuery = MonumentQuery.create(contest)(using bot)
   lazy val monumentDb = MonumentDB.getMonumentDbBlocking(contest, monumentQuery)
   lazy val all = monumentDb.allMonuments
 
@@ -35,7 +35,7 @@ class WlmUaListsSpec extends Specification {
       val notFound = monumentDb.unknownPlaces()
 
       val percentage = notFound.map(_.monuments.size).sum * 100 / all.size
-      percentage should be < 5
+      percentage should beLessThan(5)
     }
 
     "not be just high level region" in {
@@ -49,7 +49,7 @@ class WlmUaListsSpec extends Specification {
       )
 
       val percentage = highLevel.size * 100 / all.size
-      percentage should be <= 5
+      percentage should beLessThanOrEqualTo(5)
     }
   }
 }

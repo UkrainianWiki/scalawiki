@@ -14,6 +14,7 @@ import spray.util.pimpFuture
 
 import scala.concurrent.Future
 import scala.concurrent.ExecutionContext.Implicits.global
+import scala.language.implicitConversions
 
 class CampaignListSpec
     extends Specification
@@ -78,7 +79,7 @@ class CampaignListSpec
       val result =
         campaignList(bot).getContests(ContestType.WLM).map(_.toSeq).await
 
-      result must have size 8
+      result must haveSize(8)
       result.map(_.year) === (2010 to 2017)
       result.map(_.contestType).distinct === Seq(ContestType.WLM)
     }
@@ -93,7 +94,7 @@ class CampaignListSpec
         campaignList(bot).getContests(ContestType.WLE).map(_.toSeq).await
       val byYear = result.sortBy(_.year)
 
-      byYear must have size 5
+      byYear must haveSize(5)
       byYear.map(_.year) === (2013 to 2017)
       byYear.map(_.contestType).distinct === Seq(ContestType.WLE)
     }

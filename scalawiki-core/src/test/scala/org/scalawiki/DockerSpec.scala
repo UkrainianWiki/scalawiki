@@ -60,7 +60,7 @@ class DockerSpec extends Specification with WithDocker {
     "check mediawiki version" in {
       if (dockerTestEnabled) {
         val bot = MwBot.create(Site.localhost.copy(scriptPath = ""), None)
-        bot.mediaWikiVersion.version.toDouble must be >= 1.31
+        bot.mediaWikiVersion.version.toDouble must beGreaterThanOrEqualTo(1.31)
       } else {
         ok("skip")
       }

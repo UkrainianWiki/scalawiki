@@ -450,7 +450,7 @@ class AuthorsMonumentsSpec extends Specification {
       val totalDb = new ImageDB(contest, images1 ++ images2, Some(mDb))
 
       val contestStat = ContestStat(
-        contest.copy(rateConfig = RateConfig(newObjectRating = Some(3))),
+        contest.copy(rateConfig = RateConfig(newObjectRating = Some(3.0))),
         2013,
         Some(mDb),
         db,
@@ -597,7 +597,7 @@ class AuthorsMonumentsSpec extends Specification {
       val db = new ImageDB(contest, images2, Some(mDb))
 
       val contestStat = ContestStat(
-        contest.copy(rateConfig = RateConfig(newObjectRating = Some(3))),
+        contest.copy(rateConfig = RateConfig(newObjectRating = Some(3.0))),
         2013,
         Some(mDb),
         db,
@@ -768,7 +768,7 @@ class AuthorsMonumentsSpec extends Specification {
       val totalDb = new ImageDB(contest, images1 ++ images2, Some(mDb))
 
       val contestStat = ContestStat(
-        contest.copy(rateConfig = RateConfig(newObjectRating = Some(3))),
+        contest.copy(rateConfig = RateConfig(newObjectRating = Some(3.0))),
         2013,
         Some(mDb),
         db,

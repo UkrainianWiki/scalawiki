@@ -6,7 +6,7 @@ import org.scalawiki.Timestamp
 import org.scalawiki.dto.filter.PageFilter
 import org.scalawiki.dto.{IpContributor, Revision, User}
 import org.scalawiki.xml.XmlHelper._
-import org.specs2.matcher.MatchResult
+import org.specs2.execute.Result
 import org.specs2.mutable.Specification
 import org.scalawiki.util.TestUtils._
 
@@ -527,7 +527,7 @@ class XmlParserSpec extends Specification {
       comment: String,
       text: String,
       revision: Revision
-  ): MatchResult[Any] = {
+  ): Result = {
     (
       revision.id,
       revision.parentId,

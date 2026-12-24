@@ -152,7 +152,7 @@ class MonumentsPicturedByRegionSpec extends Specification {
         )
       )
 
-      val totalImageDb = new ImageDB(contest, images.flatten, monumentDb)
+      val totalImageDb = new ImageDB(contest, images.flatten[Image], monumentDb)
       val imageDbs = images.zipWithIndex.map { case (img, i) =>
         new ImageDB(Contest.WLMUkraine(2014 + i), img, monumentDb)
       }

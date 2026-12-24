@@ -5,6 +5,8 @@ import play.api.libs.json.{JsValue, Json}
 import KoatuuNew.parse
 import AdmDivisionFlat.makeHierarchy
 
+import scala.language.implicitConversions
+
 class KoatuuFlatParserSpec extends Specification {
 
   implicit def toJson(s: String): JsValue = Json.parse(s)

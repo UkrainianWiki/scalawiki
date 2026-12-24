@@ -51,11 +51,11 @@ class ListCategoryMembersSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val result =
         bot.page("Category:SomeCategory").categoryMembers().map(_.toSeq).await
-      result must have size 2
+      result must haveSize(2)
       result.head === Page(569559, Some(1), "Talk:Welfare reform")
       result(1) === Page(4571809, Some(2), "User:Formator")
     }
@@ -116,7 +116,7 @@ class ListCategoryMembersSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val query = Action(
         Query(
@@ -133,7 +133,7 @@ class ListCategoryMembersSpec extends Specification with MockBotSpec {
       )
 
       val result = bot.run(query).map(_.toSeq).await
-      result must have size 4
+      result must haveSize(4)
       result.last === new Page(None, Some(0), "NoSuchTitle", missing = true)
       result.head === Page(736, Some(0), "Albert Einstein")
       result(1) === Page(50177636, Some(14), "Category:Foo").copy(

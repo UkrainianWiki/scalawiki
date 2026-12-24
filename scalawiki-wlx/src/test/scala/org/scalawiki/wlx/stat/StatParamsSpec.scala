@@ -65,7 +65,7 @@ class StatParamsSpec extends Specification {
         StatConfig(
           "wle-ua",
           Seq(thisYear),
-          rateConfig = RateConfig(newObjectRating = Some(7))
+          rateConfig = RateConfig(newObjectRating = Some(7.0))
         )
 
       StatParams.parse(
@@ -74,7 +74,7 @@ class StatParamsSpec extends Specification {
         StatConfig(
           "wle-ua",
           Seq(thisYear),
-          rateConfig = RateConfig(newAuthorObjectRating = Some(3))
+          rateConfig = RateConfig(newAuthorObjectRating = Some(3.0))
         )
 
       StatParams.parse(

@@ -1,6 +1,7 @@
 package org.scalawiki.wlx.stat
 
 import org.scalawiki.wlx.stat.reports.Charts
+import org.specs2.execute.Result
 import org.specs2.mutable.Specification
 
 import scala.jdk.CollectionConverters._
@@ -15,8 +16,8 @@ class ChartsSpec extends Specification {
       val values = Seq(8000)
       val dataset = charts.createTotalDataset(years, values)
 
-      dataset.getColumnKeys.asScala === Seq("Всього")
-      dataset.getRowKeys.asScala === years
+      dataset.getColumnKeys.asScala must beEqualTo(Seq("Всього"))
+      dataset.getRowKeys.asScala must beEqualTo(years)
       dataset.getValue(2012, "Всього") === 8000
     }
 
@@ -27,10 +28,10 @@ class ChartsSpec extends Specification {
       val values = Seq(8000, 10000, 14000, 20000)
       val dataset = charts.createTotalDataset(years, values)
 
-      dataset.getColumnKeys.asScala === Seq("Всього")
-      dataset.getRowKeys.asScala === years
+      dataset.getColumnKeys.asScala must beEqualTo(Seq("Всього"))
+      dataset.getRowKeys.asScala must beEqualTo(years)
 
-      years.indices.map { i =>
+      Result.foreach(years.indices) { i =>
         dataset.getValue(years(i), "Всього") === values(i)
       }
     }
@@ -45,7 +46,7 @@ class ChartsSpec extends Specification {
 
       val dataset = charts.intersectionDataSet(years, ids)
 
-      dataset.getKeys.asScala === Seq("2012")
+      dataset.getKeys.asScala must beEqualTo(Seq("2012"))
       dataset.getValue("2012") === 3
     }
 
@@ -60,7 +61,7 @@ class ChartsSpec extends Specification {
 
       val dataset = charts.intersectionDataSet(years, ids)
 
-      dataset.getKeys.asScala === Seq("2012", "2012 & 2013", "2013")
+      dataset.getKeys.asScala must beEqualTo(Seq("2012", "2012 & 2013", "2013"))
       dataset.getValue("2012") === 1
       dataset.getValue("2012 & 2013") === 2
       dataset.getValue("2013") === 3
@@ -91,7 +92,7 @@ class ChartsSpec extends Specification {
 
       val dataset = charts.intersectionDataSet(years, ids)
 
-      dataset.getKeys.asScala === Seq(
+      dataset.getKeys.asScala must beEqualTo(Seq(
         "2012",
         "2012 & 2013",
         "2012 & 2014",
@@ -99,7 +100,7 @@ class ChartsSpec extends Specification {
         "2013 & 2014",
         "2014",
         "2012 & 2013 & 2014"
-      )
+      ))
 
       dataset.getValue("2012") === 1
       dataset.getValue("2012 & 2013") === 6
@@ -145,7 +146,7 @@ class ChartsSpec extends Specification {
 
       val dataset = charts.intersectionDataSet(years, ids)
 
-      dataset.getKeys.asScala === Seq(
+      dataset.getKeys.asScala must beEqualTo(Seq(
         "2012",
         "2012 & 2013",
         "2012 & 2014",
@@ -161,7 +162,7 @@ class ChartsSpec extends Specification {
         "2012 & 2013 & 2015",
         "2012 & 2013 & 2014",
         "2012 & 2013 & 2014 & 2015"
-      )
+      ))
 
       dataset.getValue("2012") === 2
       dataset.getValue("2012 & 2013") === 6

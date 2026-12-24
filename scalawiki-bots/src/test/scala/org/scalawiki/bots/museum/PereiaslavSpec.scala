@@ -1,5 +1,6 @@
 package org.scalawiki.bots.museum
 
+import scala.compiletime.uninitialized
 import java.nio.file.FileSystem
 
 import better.files.Dsl._
@@ -12,6 +13,7 @@ import org.scalawiki.dto.markup.Table
 import org.mockito.{ArgumentMatchersSugar, IdiomaticMockito}
 import org.specs2.mutable.Specification
 import org.specs2.specification.BeforeEach
+import org.specs2.specification.core.Fragments
 import spray.util.pimpFuture
 
 import scala.jdk.CollectionConverters._
@@ -24,9 +26,9 @@ class PereiaslavSpec
     with IdiomaticMockito
     with ArgumentMatchersSugar {
 
-  var fs: FileSystem = _
-  var sep: String = _
-  var root: SFile = _
+  var fs: FileSystem = uninitialized
+  var sep: String = uninitialized
+  var root: SFile = uninitialized
   val ukWiki = "uk.wikipedia.org"
 
   sequential
@@ -50,11 +52,11 @@ class PereiaslavSpec
     ConfigFactory.parseMap(map.asJava)
   }
 
-  override def before = {
+  override def before: Fragments = Fragments(step {
     fs = Jimfs.newFileSystem(Configuration.forCurrentPlatform())
     sep = fs.getSeparator
     root = mkdir(SFile(fs.getPath(".")) / "data")
-  }
+  })
 
   def createFiles(parent: SFile, names: Seq[String]): Seq[SFile] = {
     names.map(n => (parent / n).createIfNotExists())
