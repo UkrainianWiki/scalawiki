@@ -37,13 +37,22 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }
 
 $repo = $PSScriptRoot
-$jarDir = Join-Path $repo 'scalawiki-wlx\target\scala-3.9.0'
+$targetDir = Join-Path $repo 'scalawiki-wlx\target'
 
+# The folder is named after the full Scala version (scala-3.x.y). Gives the newest
+# fat jar of the one such folder that has any, or nothing; fails when several do.
 function Find-Jar {
-  Get-ChildItem -Path $jarDir -Filter 'scalawiki-wlx-*.jar' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notmatch '(-javadoc|-sources|_2\.1)' } |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1 -ExpandProperty FullName
+  $found = @(Get-ChildItem -Path $targetDir -Directory -Filter 'scala-3.*' -ErrorAction SilentlyContinue |
+    ForEach-Object {
+      Get-ChildItem -Path $_.FullName -Filter 'scalawiki-wlx-*.jar' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notmatch '(-javadoc|-sources)' } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    })
+  if ($found.Count -gt 1) {
+    throw "run-stats: fat jars in several folders: $($found.DirectoryName -join ', ') -- delete the stale ones or set SW_JAR"
+  }
+  if ($found.Count -eq 1) { $found[0].FullName }
 }
 
 # --- locate java ---------------------------------------------------------
@@ -72,7 +81,7 @@ if (-not $jar -or -not (Test-Path $jar)) {
   } finally { Pop-Location }
   $jar = Find-Jar
 }
-if (-not $jar) { throw "run-stats: no fat jar in $jarDir (run: sbt scalawiki-wlx/assembly)" }
+if (-not $jar) { throw "run-stats: no fat jar in $targetDir\scala-3.* (run: sbt scalawiki-wlx/assembly)" }
 
 # UTF-8 stdout/stderr: file.encoding drives it on JDK <=17, the stdout/stderr
 # props on JDK 18+. Setting all of them is harmless on every version.

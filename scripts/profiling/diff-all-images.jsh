@@ -5,7 +5,7 @@
 //
 // From the repo root, after `sbt scalawiki-wlx/assembly`:
 //   jshell -R-Xmx6g -R-Dcampaign=wlm-UA -R-Dfrom=2012 -R-Dto=2025 \
-//     --class-path scalawiki-wlx/target/scala-3.9.0/scalawiki-wlx-<version>.jar \
+//     --class-path scalawiki-wlx/target/scala-3.<minor>.<patch>/scalawiki-wlx-<version>.jar \
 //     scripts/profiling/diff-all-images.jsh
 // Optional: -R-DcsvDir=<dir> (default csv-cache).
 import org.scalawiki.dto.Image;

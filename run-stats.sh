@@ -19,12 +19,28 @@
 set -euo pipefail
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-jar_dir="$repo_dir/scalawiki-wlx/target/scala-3.9.0"
+target_dir="$repo_dir/scalawiki-wlx/target"
 
+# The folder is named after the full Scala version (scala-3.x.y). Prints the newest
+# fat jar of the one such folder that has any, or nothing; fails when several do,
+# since the script cannot tell which one is current.
 find_jar() {
-  ls -t "$jar_dir"/scalawiki-wlx-*.jar 2>/dev/null \
-    | grep -Ev -- '-javadoc|-sources|_2\.1' \
-    | head -1 || true
+  local dir jar found="" dirs=()
+  for dir in "$target_dir"/scala-3.*; do
+    jar="$(ls -t "$dir"/scalawiki-wlx-*.jar 2>/dev/null \
+      | grep -Ev -- '-javadoc|-sources' \
+      | head -1 || true)"
+    if [[ -n "$jar" ]]; then
+      dirs+=("$dir")
+      found="$jar"
+    fi
+  done
+  if (( ${#dirs[@]} > 1 )); then
+    echo "run-stats: fat jars in several folders: ${dirs[*]}" >&2
+    echo "run-stats: delete the stale ones or set SW_JAR" >&2
+    return 1
+  fi
+  printf '%s' "$found"
 }
 
 # --- locate java -----------------------------------------------------------
@@ -54,7 +70,7 @@ if [[ -z "$jar" || ! -f "$jar" ]]; then
   jar="$(find_jar)"
 fi
 [[ -n "$jar" && -f "$jar" ]] || {
-  echo "run-stats: no fat jar in $jar_dir (run: sbt scalawiki-wlx/assembly)" >&2
+  echo "run-stats: no fat jar in $target_dir/scala-3.* (run: sbt scalawiki-wlx/assembly)" >&2
   exit 1
 }
 

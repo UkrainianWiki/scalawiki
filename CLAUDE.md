@@ -26,7 +26,7 @@ sbt test                 # run all tests (CI does this: sbt -v test)
 sbt scalawiki-wlx/test   # run tests for one module
 sbt "scalawiki-wlx/testOnly org.scalawiki.wlx.MonumentDbSpec"   # run a single spec
 sbt assembly             # build fat jars (scalawiki-wlx's assembly main class is org.scalawiki.wlx.stat.Statistics)
-sbt scalawiki-wlx/assembly   # just the stats fat jar -> scalawiki-wlx/target/scala-3.9.0/scalawiki-wlx-<ver>.jar
+sbt scalawiki-wlx/assembly   # just the stats fat jar -> scalawiki-wlx/target/scala-<Scala version>/scalawiki-wlx-<ver>.jar
 ```
 
 To run the WLM/WLE stats engine **without sbt** (JDK 21+ only), build the fat jar
