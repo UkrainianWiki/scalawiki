@@ -6,16 +6,15 @@ object Dependencies {
   val BetterFilesV = "3.9.2"
   val BlameApiV = "15.10.15"
   val GuavaV = "33.4.0-jre"
-  val H2V = "1.4.200"
   val JimFsV = "1.3.0"
+  val JFreeChartV = "1.0.19"
   val JodaTimeV = "2.13.0"
   val JSoupV = "1.18.3"
   val LogbackClassicV = "1.5.15"
   val MockServerV = "5.15.0"
   val ReactiveStreamsV = "1.0.4"
   val RetryV = "0.3.6"
-  val Scala213V = "2.13.15"
-  val ScalaChartV = "0.8.0"
+  val Scala213V = "2.13.16"
   val ScalaCheckV = "1.18.1"
   val ScalaCsvV = "2.0.0"
   val ScalaParserCombinatorsV = "2.4.0"
@@ -52,9 +51,7 @@ object Dependencies {
     "joda-time" % "joda-time" % JodaTimeV,
     "org.slf4j" % "slf4j-api" % Slf4jV,
     "ch.qos.logback" % "logback-classic" % LogbackClassicV,
-    "javax.xml.bind" % "jaxb-api" % "2.3.1",
-    "org.apache.logging" % "log4j:log4j-core" % "2.18.1",
-    "org.apache.logging" % "log4j:log4j-api" % "2.18.1"
+    "javax.xml.bind" % "jaxb-api" % "2.3.1"
   )
 
   object Library {
@@ -71,21 +68,11 @@ object Dependencies {
     }
 
     object Play {
-      def PlayJsonV(isScala213: Boolean) = {
-        if (isScala213) {
-          "2.9.4"
-        } else {
-          "2.7.4" // scala-steward:off
-        }
-      }
+      val PlayJsonV = "3.0.6"
+      val TwirlV = "2.0.9"
 
-      def TwirlV(isScala213: Boolean) = "1.5.2"
-
-      def json(isScala213: Boolean) =
-        "com.typesafe.play" %% "play-json" % PlayJsonV(isScala213)
-
-      def twirlApi(isScala213: Boolean) =
-        "com.typesafe.play" %% "twirl-api" % TwirlV(isScala213)
+      val json = "org.playframework" %% "play-json" % PlayJsonV
+      val twirlApi = "org.playframework.twirl" %% "twirl-api" % TwirlV
     }
 
     object Poi {

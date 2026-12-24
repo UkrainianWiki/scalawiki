@@ -4,7 +4,7 @@ resolvers += Classpaths.sbtPluginReleases
 
 addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.2.2")
 
-addSbtPlugin("com.typesafe.sbt" % "sbt-twirl" % "1.5.1")
+addSbtPlugin("org.playframework.twirl" % "sbt-twirl" % "2.0.9")
 
 // Version from git tags (build.sbt)
 addSbtPlugin("com.github.sbt" % "sbt-dynver" % "5.1.0")
