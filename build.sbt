@@ -60,6 +60,10 @@ lazy val commonSettings = Seq(
     "org.mock-server" % "mockserver-netty" % MockServerV % Test
   ),
   dependencyOverrides ++= Dependencies.overrides,
+  // Mockito's agent, given to the forked test JVM at start: attaching it at run time is deprecated.
+  Test / javaOptions ++= (Test / dependencyClasspath).value
+    .filter(_.get(moduleID.key).exists(m => m.organization == "org.mockito" && m.name == "mockito-core"))
+    .map(jar => s"-javaagent:${jar.data.getAbsolutePath}"),
   initialize := {
     val _ = initialize.value
     val required = VersionNumber("21")
