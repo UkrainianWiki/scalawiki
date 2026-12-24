@@ -18,6 +18,11 @@ import scala.util.Try
   * collection approximates the peak; the heap just after one bounds what the
   * run really retained (an upper bound - a young collection leaves old
   * garbage behind). Size `-Xmx` from "max after GC" plus headroom.
+  *
+  * G1's concurrent-cycle pauses (remark, cleanup) do not count as "after GC":
+  * they leave the young generation as full as they found it, so the heap after
+  * one can be close to the limit whatever the run retains. JDK 20+ reports them
+  * as notifications of their own (the `G1 Concurrent GC` bean); JDK 17 does not.
   */
 object MemoryStats {
 
@@ -37,11 +42,16 @@ object MemoryStats {
       val listener = new NotificationListener {
         override def handleNotification(n: Notification, handback: Any): Unit =
           if (n.getType == GarbageCollectionNotificationInfo.GARBAGE_COLLECTION_NOTIFICATION) {
-            val gc = GarbageCollectionNotificationInfo.from(n.getUserData.asInstanceOf[CompositeData]).getGcInfo
-            val before = heapUsed(gc.getMemoryUsageBeforeGc)
-            val after = heapUsed(gc.getMemoryUsageAfterGc)
-            peakBeforeGc.accumulateAndGet(before, (a, b) => math.max(a, b))
-            maxAfterGc.accumulateAndGet(after, (a, b) => math.max(a, b))
+            val info = GarbageCollectionNotificationInfo.from(n.getUserData.asInstanceOf[CompositeData])
+            val gc = info.getGcInfo
+            val s = sample(
+              info.getGcName,
+              info.getGcAction,
+              heapUsed(gc.getMemoryUsageBeforeGc),
+              heapUsed(gc.getMemoryUsageAfterGc)
+            )
+            peakBeforeGc.accumulateAndGet(s.used, (a, b) => math.max(a, b))
+            maxAfterGc.accumulateAndGet(s.afterGc, (a, b) => math.max(a, b))
           }
       }
       ManagementFactory.getGarbageCollectorMXBeans.asScala.foreach {
@@ -50,6 +60,16 @@ object MemoryStats {
       }
     }
   }
+
+  /** What one GC notification adds: `used` to the heap peak, `afterGc` to "max
+    * after GC" (0: nothing).
+    */
+  private[stat] case class Sample(used: Long, afterGc: Long)
+
+  private val ConcurrentPause = "end of concurrent GC pause"
+
+  private[stat] def sample(gcName: String, gcAction: String, before: Long, after: Long): Sample =
+    Sample(used = before, afterGc = if (gcAction == ConcurrentPause) 0L else after)
 
   private def heapUsed(usage: java.util.Map[String, MemoryUsage]): Long =
     usage.asScala.iterator.collect { case (pool, u) if heapPools.contains(pool) => u.getUsed }.sum
