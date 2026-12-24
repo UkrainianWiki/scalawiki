@@ -63,7 +63,7 @@ class Records[T, RK](
         columnAggregations.map(_(tSeq))
     }
     .toSeq
-    .sorted(rowOrdering)
+    .sorted(using rowOrdering)
 
   val total: Seq[Any] = Seq("Total") ++ rowKeyMapping.map(_ => "Total").toSeq ++
     columnAggregations.map(_(data))

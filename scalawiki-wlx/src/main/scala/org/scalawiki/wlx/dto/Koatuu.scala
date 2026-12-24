@@ -62,7 +62,7 @@ object Koatuu {
     (__ \ "code").read[String].map(c => shortCode(c, level)) and
       (__ \ "name").read[String].map(betterName) and
       (__ \ ("level" + level))
-        .lazyReadNullable(Reads.seq[AdmDivision](regionReads(level + 1)))
+        .lazyReadNullable(Reads.seq[AdmDivision](using regionReads(level + 1)))
         .map(_.getOrElse(Nil))
         .map(skipGroups) and
       Reads.pure(parent) and

@@ -18,7 +18,7 @@ object MwReads {
       (__ \ "login" \ "cookieprefix").readNullable[String] and
       (__ \ "login" \ "sessionid").readNullable[String] and
       (__ \ "login" \ "reason").readNullable[String]
-  )(LoginResponse.apply _)
+  )(LoginResponse.apply)
 
   def tokenReads: Reads[String] =
     (__ \ "query" \ "tokens" \ "csrftoken").read[String]

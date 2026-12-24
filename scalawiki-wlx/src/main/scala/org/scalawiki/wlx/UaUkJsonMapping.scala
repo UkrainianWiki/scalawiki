@@ -30,7 +30,7 @@ object UaUkJsonMapping {
     * @param resourcePath e.g. "monuments_config/ua_uk.json"
     */
   def load(resourcePath: String): UaUkMapping = {
-    val source = Source.fromResource(resourcePath)(Codec.UTF8)
+    val source = Source.fromResource(resourcePath)(using Codec.UTF8)
     val raw    = try source.mkString finally source.close()
     val json   = Json.parse(raw)
 

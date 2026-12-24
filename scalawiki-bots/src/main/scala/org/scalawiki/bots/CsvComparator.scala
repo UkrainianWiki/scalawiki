@@ -147,7 +147,7 @@ object CsvComparator {
     override val delimiter = ';'
   }
 
-  def bankRaw(path: String) = CSVReader.open(path, "cp1251")(UA_CSV).all()
+  def bankRaw(path: String) = CSVReader.open(path, "cp1251")(using UA_CSV).all()
   def appRaw(path: String) = CSVReader.open(path).all()
 
   val bankDateExample = "18.01.2016 15:00"

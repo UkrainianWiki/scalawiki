@@ -44,7 +44,7 @@ class SpecialNominations(stat: ContestStat, imageDb: ImageDB) {
         if (monumentsMap.get(nomination).exists(_.nonEmpty)) {
           imageDb.subSet(monumentsMap(nomination), withFalseIds = true)
         } else {
-          imageDb.subSet(nomination.matchesFile _)
+          imageDb.subSet(nomination.matchesFile)
         }
       nomination -> specialNominationImageDb
     }.toMap

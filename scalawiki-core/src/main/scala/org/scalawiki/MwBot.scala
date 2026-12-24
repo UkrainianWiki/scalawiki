@@ -165,7 +165,7 @@ class MwBotImpl(
       val contentType = response.entity.contentType
       contentType match {
         case HttpClient.JSON_UTF8 =>
-          val jsResult = Json.parse(body).validate(loginResponseReads)
+          val jsResult = Json.parse(body).validate(using loginResponseReads)
           if (jsResult.isError) {
             throw new RuntimeException("Parsing failed: " + jsResult)
           } else {
@@ -236,12 +236,12 @@ class MwBotImpl(
   }
 
   def get[T](reads: Reads[T], params: (String, String)*): Future[T] =
-    http.get(getUri(params: _*)) map { body =>
+    http.get(getUri(params*)) map { body =>
       parseJson(reads, body).get
     }
 
   def parseJson[T](reads: Reads[T], body: String): JsResult[T] =
-    Json.parse(body).validate(reads)
+    Json.parse(body).validate(using reads)
 
   def parseResponse[T](
       reads: Reads[T],
@@ -311,12 +311,12 @@ class MwBotImpl(
 
   def getIndexUri(params: (String, String)*): Uri =
     Uri(indexUrl) withQuery Query(
-      params ++ Seq("format" -> "json", "utf8" -> ""): _*
+      params ++ Seq("format" -> "json", "utf8" -> "")*
     )
 
   def getUri(params: (String, String)*): Uri =
     Uri(apiUrl) withQuery Query(
-      params ++ Seq("format" -> "json", "utf8" -> ""): _*
+      params ++ Seq("format" -> "json", "utf8" -> "")*
     )
 
   override def get(params: Map[String, String]): Future[String] = {
@@ -368,7 +368,7 @@ object MwBot {
     bot
   }
 
-  val cache: Cache[String, MwBot] = LfuCache(system)
+  val cache: Cache[String, MwBot] = LfuCache(using system)
 
   def fromHost(
       host: String,

@@ -19,7 +19,7 @@ case class Revisions(override val params: RvParam*)
       case p: RvProp => p.withoutContent
       case other     => other
     }
-    Revisions(filtered: _*)
+    Revisions(filtered*)
   }
 
   def hasContent: Boolean = prop.exists(_.hasContent)
@@ -45,7 +45,7 @@ package rvprop {
 
     def hasContent: Boolean = args.contains(Content)
 
-    def withoutContent: RvProp = RvProp(args.filter(_ != Content): _*)
+    def withoutContent: RvProp = RvProp(args.filter(_ != Content)*)
   }
 
   /** Trait for rvprop= arguments

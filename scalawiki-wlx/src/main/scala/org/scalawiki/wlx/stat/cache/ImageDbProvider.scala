@@ -85,7 +85,7 @@ class ImageDbProvider(
 
   def getImageQuery(year: Option[Int] = None): ImageQuery = {
     val cacheName = s"${contest.campaign}-${year.getOrElse("all")}"
-    ImageQuery.create(new CachedBot(Site.commons, cacheName, true))
+    ImageQuery.create(using new CachedBot(Site.commons, cacheName, true))
   }
 
   private val csvStrictDir: Option[String] = config.imagesFromCsv

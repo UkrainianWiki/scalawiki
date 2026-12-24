@@ -12,7 +12,7 @@ object KoatuuNew {
 
   def stringOrLong(name: String): Reads[String] = {
     (__ \ name).read[String] or
-      (__ \ name).read[String](readStringFromLong)
+      (__ \ name).read[String](using readStringFromLong)
   }
 
   implicit val regionReads: Reads[AdmDivisionFlat] = (

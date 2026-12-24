@@ -351,6 +351,6 @@ object MonumentQuery {
   def create(contest: Contest, reportDifferentRegionIds: Boolean = false)(
       implicit bot: MwBot = MwBot.fromHost(MwBot.ukWiki)
   ): MonumentQuery =
-    new MonumentQueryApi(contest, reportDifferentRegionIds)(bot)
+    new MonumentQueryApi(contest, reportDifferentRegionIds)(using bot)
 
 }

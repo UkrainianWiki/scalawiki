@@ -23,8 +23,8 @@ case class Query(override val params: QueryParam[Any]*)
       params.filterNot(_.isInstanceOf[Prop]) :+
         Prop(
           props.filterNot(_.isInstanceOf[Revisions]) ++
-            revisions.map(_.withoutContent).toSeq: _*
-        ): _*
+            revisions.map(_.withoutContent).toSeq*
+        )*
     )
 
   val metas: Seq[MetaArg] = byPF({ case p: MetaParam => p }).flatMap(_.args)

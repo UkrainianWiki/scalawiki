@@ -17,13 +17,13 @@ object Campaign {
   import play.api.libs.json._
 
   def parse(json: String): Campaign = {
-    Json.parse(json).validate(campaignReads).get
+    Json.parse(json).validate(using campaignReads).get
   }
 
   implicit val fieldReads: Reads[CampaignField] = (
     (__ \ "wikitext").read[String] and
       (__ \ "label").read[String]
-  )(CampaignField.apply _)
+  )(CampaignField.apply)
 
   val campaignReads: Reads[Campaign] = (
     (__ \ "enabled").read[Boolean] and
@@ -32,6 +32,6 @@ object Campaign {
       (__ \ "display" \ "thanksLabel").read[String] and
       (__ \ "defaults" \ "categories").read[Seq[String]] and
       (__ \ "fields").read[Seq[CampaignField]]
-  )(Campaign.apply _)
+  )(Campaign.apply)
 
 }

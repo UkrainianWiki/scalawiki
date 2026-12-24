@@ -144,7 +144,7 @@ trait AdmDivision {
 
 trait AdmRegion extends AdmDivision {
   lazy val regionIds: SortedSet[String] = SortedSet(
-    regions.map(_.shortCode): _*
+    regions.map(_.shortCode)*
   )
 
   lazy val regionNames: Seq[String] =

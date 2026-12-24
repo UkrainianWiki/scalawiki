@@ -10,12 +10,12 @@ class DumpFileInfo(val path: Path) {
   val filename = path.getFileName.toString
   val directory = path.getParent
 
-  val dotParts = filename split "\\."
+  val dotParts = filename.split("\\.")
 
   val withoutExtension = dotParts(0)
   val extensions = dotParts slice (1, dotParts.length)
 
-  val hyphensParts = withoutExtension split "-"
+  val hyphensParts = withoutExtension.split("-")
   val database: Option[String] =
     if (hyphensParts(0) == "pagecounts")
       None
@@ -31,7 +31,7 @@ class DumpFileInfo(val path: Path) {
   val date = hyphensParts(1)
 
   def hasExtension(ext: String) =
-    extensions exists (_ equalsIgnoreCase ext)
+    extensions exists (_.equalsIgnoreCase(ext))
 
   def isXml = hasExtension("xml")
 

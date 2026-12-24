@@ -61,7 +61,7 @@ class CookieJar(blacklist: EffectiveTldList) {
     jar.cookiesFor(uri).map(c => StoredCookie.toHttpCookie(c))
 
   def setCookie(cookie: HttpCookie, source: Uri) = {
-    val storedCookie = StoredCookie.toStoredCookie(cookie)(source)
+    val storedCookie = StoredCookie.toStoredCookie(cookie)(using source)
     if (isAllowedFor(storedCookie, source)) {
       jar = jar.setCookie(storedCookie)
       true

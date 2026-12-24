@@ -1,5 +1,6 @@
 package org.scalawiki.bots
 
+import scala.compiletime.uninitialized
 import java.time.{ZoneId, ZoneOffset, ZonedDateTime}
 import java.util.TimeZone
 
@@ -20,7 +21,7 @@ import scala.concurrent.Future
 
 object Spain {
 
-  var bot: MwBot = _
+  var bot: MwBot = uninitialized
 
   def main(args: Array[String]): Unit = {
     bot = MwBot.fromHost(MwBot.commons)

@@ -98,7 +98,7 @@ case class Monument(
 
     val template = Template(
       templateName.orElse(listConfig.map(_.templateName)).get,
-      ListMap(params: _*)
+      ListMap(params*)
     )
 
     template.text + "\n"

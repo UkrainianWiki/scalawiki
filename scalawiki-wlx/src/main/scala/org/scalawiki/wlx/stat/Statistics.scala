@@ -54,7 +54,7 @@ case class ContestStat(
     * author lists that look up the names they hold.
     */
   def withAccounts(found: Map[String, String]): ContestStat = {
-    val accountOf = AuthorsStat.accountOf(found) _
+    val accountOf = AuthorsStat.accountOf(found)
     def renamed(db: ImageDB): ImageDB =
       db.copy(images = db.images.map { image =>
         image.author.map(accountOf).filterNot(image.author.contains).fold(image)(a => image.copy(author = Some(a)))
@@ -303,7 +303,7 @@ object Statistics {
       // - image CSV export was requested (needs stats pipeline to populate dbsByYear)
       if (refusal.isEmpty && (cfg.exportCsv.isEmpty || cfg.exportImagesCsv.isDefined)) {
         val cacheName = s"${cfg.campaign}-${contest.year}"
-        val imageQueryWiki = ImageQuery.create(
+        val imageQueryWiki = ImageQuery.create(using
           new CachedBot(Site.ukWiki, cacheName + "-wiki", true)
         )
 

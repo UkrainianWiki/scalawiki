@@ -19,7 +19,7 @@ class CopyVio(val http: HttpClient) {
     ((__ \ "url").read[String] ~
       (__ \ "confidence").read[Double] ~
       (__ \ "violation").read[String] ~
-      (__ \ "skipped").read[Boolean])(CopyVioSource.apply _)
+      (__ \ "skipped").read[Boolean])(CopyVioSource.apply)
 
   val sourcesReads = (__ \ "sources").read[Seq[CopyVioSource]]
 
@@ -45,7 +45,7 @@ class CopyVio(val http: HttpClient) {
     searchByRevId(page.revisions.head.revId.get)
   }
 
-  def parseResponse(body: String) = Json.parse(body).validate(sourcesReads).get
+  def parseResponse(body: String) = Json.parse(body).validate(using sourcesReads).get
 
 }
 

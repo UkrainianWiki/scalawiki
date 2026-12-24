@@ -22,7 +22,7 @@ object CatScan {
 
   val system = ActorSystem()
 
-  val cache: Cache[String, Set[String]] = LfuCache(system)
+  val cache: Cache[String, Set[String]] = LfuCache(using system)
 
   val total = Collections.newSetFromMap[String](new ConcurrentHashMap())
   val noUkWiki = Collections.newSetFromMap[String](new ConcurrentHashMap())
@@ -119,12 +119,12 @@ object CatScan {
             println(cache.keys.mkString("All cats:\n", "\n", "\n"))
 
             println("== no UkWiki pages ==")
-            SortedSet(noUkWiki.asScala.toSeq: _*).foreach(t =>
+            SortedSet(noUkWiki.asScala.toSeq*).foreach(t =>
               println(s"* [[$t]]")
             )
 
             println("== no UkWiki cats ==")
-            SortedSet(noUkWikiCats.asScala.toSeq: _*).foreach(t =>
+            SortedSet(noUkWikiCats.asScala.toSeq*).foreach(t =>
               println(s"* [[:$t]]")
             )
 

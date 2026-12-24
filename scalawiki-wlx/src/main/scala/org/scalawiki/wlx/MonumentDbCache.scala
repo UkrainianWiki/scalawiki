@@ -42,7 +42,7 @@ object MonumentDbCache {
   private def monumentToRow(page: MonumentListPage, m: Monument): Seq[String] = {
     val otherParams =
       if (m.otherParams.isEmpty) ""
-      else Json.stringify(JsObject(m.otherParams.view.mapValues(JsString).toSeq))
+      else Json.stringify(JsObject(m.otherParams.view.mapValues(JsString.apply).toSeq))
     val byName: Map[String, String] = Map(
       "source_page"  -> page.title,
       "page_revid"   -> page.revId.map(_.toString).getOrElse(""),
