@@ -17,6 +17,9 @@ SCRIPT = os.path.join(HERE, "compare-runs.sh")
 FAKE_RUN_STATS = r"""#!/usr/bin/env bash
 set -euo pipefail
 jar_exit=$(sed -n 's/^exit=//p' "$SW_JAR")
+warm_exit=$(sed -n 's/^warm_exit=//p' "$SW_JAR")
+oom=""
+if [[ -n "$warm_exit" && "$PWD" == */warm/* ]]; then jar_exit="$warm_exit"; oom=yes; fi
 page=$(sed -n 's/^page=//p' "$SW_JAR")
 printf '%s\n' "$@" > args.txt
 printf '%s\n' "$JAVA_OPTS" > java-opts.txt
@@ -35,6 +38,8 @@ if [[ "$jar_exit" == 0 ]]; then
   memory="Memory: heap peak 120 MB, max after GC 80 MB, limit 1024 MB (committed 200 MB); GC: 5 collections, 0.1 s, process peak RSS 300 MB"
   echo "$memory" >&2
   echo "2026-12-18 03:00:04.000 INFO  [main] o.s.wlx.stat.MemoryStats$ - $memory" >> logs/scalawiki.log
+elif [[ -n "$oom" ]]; then
+  echo "Terminating due to java.lang.OutOfMemoryError: Java heap space" >&2
 else
   echo "Exception in thread \"main\" java.io.IOException: example failure" >&2
 fi
@@ -153,6 +158,24 @@ class CompareRunsTest(unittest.TestCase):
         result, report = self.compare(old, new)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr + report)
         self.assertIn("run failed (exit 1)", report)
+        self.assertNotIn("| wall time |", report)
+
+    def test_failed_new_warm_up_run(self):
+        # the new jar runs out of memory only on its cold-cache warm-up run
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\nwarm_exit=3\npage=same text\n")
+        result, report = self.compare(old, new)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr + report)
+        self.assertIn("warm-up", report)
+        self.assertIn("out of memory", report)
+        self.assertNotIn("| wall time |", report)
+        self.assertNotIn("Within budget", report)
+
+    def test_failed_old_warm_up_run(self):
+        old = self.write("old.jar", "exit=0\nwarm_exit=1\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        result, report = self.compare(old, new)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr + report)
         self.assertNotIn("| wall time |", report)
 
 

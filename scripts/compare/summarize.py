@@ -2,7 +2,8 @@
 """Compare the run folders of two wlx builds for one scenario.
 
     python3 -I scripts/compare/summarize.py --scenario {name} --old {dir}... --new {dir}...
-        [--allow-extra {host}={n}]... [--cache-removed] [--memory-budget 5] [--time-budget 10]
+        [--warm {dir}...] [--allow-extra {host}={n}]... [--cache-removed]
+        [--memory-budget 5] [--time-budget 10]
 
 Writes one markdown section to stdout and exits 0 when the new build is within budget,
 1 when any run failed (so no numbers are compared), 2 when a metric is over budget.
@@ -19,7 +20,8 @@ A run folder (see compare-runs.sh) holds:
              CachedBot), which sent nothing.
 
 A run that exited non-zero, ran out of memory or has no "Memory:" line is failed and never
-reported as numbers. Budgets: max after GC and maximum RSS at most --memory-budget % above
+reported as numbers. --warm names the unmeasured warm-up runs the measured ones started from
+(their request cache): a failed warm-up run fails the scenario the same way. Budgets: max after GC and maximum RSS at most --memory-budget % above
 the old build, wall time and every phase at most --time-budget % above, API requests per
 host at most the old count plus --allow-extra (and, with --cache-removed, for a new build
 without the request cache, plus the old build's cache hits at that host; cache hits are
@@ -303,9 +305,9 @@ def _allow_extra(values):
 
 
 def _section(scenario, old_runs, new_runs, memory_budget, time_budget, allow_extra,
-             cache_removed=False):
+             cache_removed=False, warm_runs=()):
     lines = [f"## {scenario}", ""]
-    failed = [r for r in old_runs + new_runs if r.failed]
+    failed = [r for r in list(warm_runs) + old_runs + new_runs if r.failed]
     if failed:
         lines += [
             "**Failed:** a run failed, so no numbers are compared for this scenario.",
@@ -313,7 +315,7 @@ def _section(scenario, old_runs, new_runs, memory_budget, time_budget, allow_ext
             "| run | outcome |",
             "|---|---|",
         ]
-        for side, runs in (("old", old_runs), ("new", new_runs)):
+        for side, runs in (("warm-up", list(warm_runs)), ("old", old_runs), ("new", new_runs)):
             for run in runs:
                 outcome = run.failed or "ok"
                 lines.append(f"| {side} `{os.path.basename(run.path)}` | {outcome} |")
@@ -347,6 +349,8 @@ def main(argv):
     parser.add_argument("--scenario", required=True)
     parser.add_argument("--old", nargs="+", required=True, metavar="DIR")
     parser.add_argument("--new", nargs="+", required=True, metavar="DIR")
+    parser.add_argument("--warm", nargs="+", default=[], metavar="DIR",
+                        help="the unmeasured warm-up runs; a failed one fails the scenario")
     parser.add_argument("--allow-extra", action="append", metavar="HOST=N")
     parser.add_argument("--cache-removed", action="store_true",
                         help="the new build has no request cache (phase 2 on)")
@@ -359,7 +363,7 @@ def main(argv):
     new_runs = [read_run(p) for p in args.new]
     lines, status = _section(
         args.scenario, old_runs, new_runs, args.memory_budget, args.time_budget, allow_extra,
-        args.cache_removed,
+        args.cache_removed, [read_run(p) for p in args.warm],
     )
     print("\n".join(lines))
     return status
