@@ -3,6 +3,7 @@ package org.scalawiki.bots.stat
 import java.time.ZonedDateTime
 
 import com.typesafe.config.{Config, ConfigFactory}
+import org.scalawiki.util.ConfigReads.zonedDateTime
 
 import scala.util.Try
 
@@ -17,15 +18,13 @@ case class ArticlesEvent(
 
 object Events {
 
-  import net.ceedubs.ficus.Ficus._
-
   import scala.collection.JavaConverters._
 
   def fromConfig(c: Config) =
     new ArticlesEvent(
       c.getString("name"),
-      c.as[ZonedDateTime]("start"),
-      c.as[ZonedDateTime]("end"),
+      zonedDateTime(c, "start"),
+      zonedDateTime(c, "end"),
       c.getString("new-template"),
       c.getString("improved-template"),
       Try(c.getString("id")).toOption

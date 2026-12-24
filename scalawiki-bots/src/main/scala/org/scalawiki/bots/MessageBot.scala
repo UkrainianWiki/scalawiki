@@ -1,13 +1,12 @@
 package org.scalawiki.bots
 
-import java.time.{LocalDate, ZoneOffset, ZonedDateTime}
+import java.time.{ZoneOffset, ZonedDateTime}
 
 import com.typesafe.config.{Config, ConfigFactory}
-import net.ceedubs.ficus.Ficus._
-import net.ceedubs.ficus.readers.ArbitraryTypeReader._
 import org.scalawiki.dto.{Namespace, Page, User}
 import org.scalawiki.query.QueryLibrary
 import org.scalawiki.time.TimeRange
+import org.scalawiki.util.ConfigReads.optLocalDate
 import org.scalawiki.{ActionLibrary, MwBot}
 
 import scala.concurrent.ExecutionContext.Implicits.global
@@ -33,20 +32,23 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
   /** optional start and end of time range that user contributions are queried
     */
   val (start: Option[ZonedDateTime], end: Option[ZonedDateTime]) = (
-    conf
-      .as[Option[LocalDate]]("users.start")
-      .map(_.atStartOfDay(ZoneOffset.UTC)),
-    conf.as[Option[LocalDate]]("users.end").map(_.atStartOfDay(ZoneOffset.UTC))
+    optLocalDate(conf, "users.start").map(_.atStartOfDay(ZoneOffset.UTC)),
+    optLocalDate(conf, "users.end").map(_.atStartOfDay(ZoneOffset.UTC))
   )
   val range = TimeRange(start, end)
 
   /** Email message
     */
-  val mail = conf.as[Message]("email")
+  val mail = readMessage("email")
 
   /** Talk page message
     */
-  val talkPageMessage = conf.as[Message]("talk-page")
+  val talkPageMessage = readMessage("talk-page")
+
+  private def readMessage(path: String): Message = {
+    val message = conf.getConfig(path)
+    Message(message.getString("subject"), message.getString("body"))
+  }
 
   implicit lazy val bot: MwBot = MwBot.fromHost(host)
 
