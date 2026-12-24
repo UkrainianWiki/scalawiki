@@ -26,11 +26,11 @@ Each side's measured `java` also got `-Xlog:gc*` (a GC log, for the memory figur
 
 ## Findings
 
-- **cached** (the daily run): the dry-run pages and the caches are the same, and so are the requests.
-  One phase is over budget, "Generating reports", 40.9 s to 45.5 s (+11.2 %). **The owner accepted
-  it**: +10 % is good enough, and under this load the difference is within noise. It was not measured
-  again. The single runs show the spread: old 40.9, 38.1 and 50.5 s; new 39.1, 45.5 and 106.2 s
-  (the third pair ran while the load rose to 27).
+- **cached** (the daily run): the dry-run pages and the caches are the same, and so are the
+  requests. One phase is over budget, "Generating reports", 40.9 s to 45.5 s (+11.2 %). **The owner
+  accepted the +11.2 %** ("+10 % is good enough"). In this write-up's own view the difference is
+  likely noise under this load. It was not measured again. The single runs show the spread: old
+  40.9, 38.1 and 50.5 s; new 39.1, 45.5 and 106.2 s (the third pair ran while the load rose to 27).
 - **resync** (the weekly run): **max after GC is over budget, 759 to 917 MB (+20.8 %), and is not
   explained in full** (below). Time and max RSS are within budget and lower on the new side, and the
   requests are the same. Six CSVs differ, all from edits made on the wikis during the runs (below).
@@ -65,22 +65,35 @@ heap after a young, mixed or full collection, MB, limit 1024):
 
 The recomputed values match what the jars printed within 1 MB. There were no full collections.
 
-**What the resync GC logs show.** The rise in resync is real, and it is confined to the end of the
-run. In the minutes before, both sides stood at about 650-720 MB after young collections. In the last
-burst of allocation the old side went from 703 to 759 MB, and the new side from 702 to 916 MB, with
-evacuation failures. The mixed collections that followed, within about 20 s, took the new side down
-to 649 MB (the old side: 455 MB). So at least part of the 916 MB was collectable, but these logs do
-not say how much of the peak was live data.
+**What the resync GC logs show.** The rise in resync is real, and it is not confined to the end of
+the run: the new side was under heap pressure repeatedly, the old side was not. All figures are the
+heap after young collections.
 
-**How much is the JDK and how much is Scala 3 is not determined for resync.** Task 1 of phase 1
+- The new side reached 840-845 MB about 753 s into its 1876 s run (about 12.5 minutes). Between 600
+  and 900 s the old side's maximum was 519 MB.
+- With the last 200 s of each run left out, the maxima are 663 MB (old) and 845 MB (new). The new
+  side's figure without its final burst is still over budget against the old side's whole-run 759 MB
+  (+11 %).
+- The new side had 21 young pauses above 760 MB, from 753 s to 1867 s, and 15 evacuation failures
+  spread from 343 s to 1856 s. The old side had none of either.
+- The highest value, 916 MB, came in the final burst of allocation. The mixed collections that
+  followed, within about 20 s, took the new side down to 649 MB (the old side: 455 MB). So at least
+  part of the 916 MB was collectable, but these logs do not say how much of the peaks was live data.
+
+**How much is the JDK and how much is Scala 3 is not determined for resync.** The JDK 21 pull request
 (#750) did not measure this scenario, and no control run was made here. The control is a `resync`
-with both jars on JDK 21; it belongs with the later `fresh` and `wle` run. Until then: the peak
-leaves about 100 MB of the 1 GB heap free.
+with both jars on JDK 21; it belongs with the later `fresh` and `wle` run. Until then: after
+collections the peak leaves about 100 MB of the 1 GB heap free, but before collections the new side
+reached 1001 MB and failed evacuations.
+
+By the design ("A run over budget is explained or fixed before the phase is deployed",
+"Performance check" in [the design](../../superpowers/specs/2026-12-18-mediawiki4s-migration-design.md)),
+this open result holds deployment unless the owner decides otherwise.
 
 ### The JDK's share and Scala 3's
 
-Task 1's "JDK 21 alone" comparison (#750) ran the `0.7.0` jar on both JDKs, earlier the same day.
-Against it, for `cached`:
+The "JDK 21 alone" comparison of the JDK 21 pull request (#750) ran the `0.7.0` jar on both JDKs,
+earlier the same day. Against it, for `cached`:
 
 | metric | JDK alone: 0.7.0 on 17 to 0.7.0 on 21 | whole phase: 0.7.0 on 17 to 3.9 on 21 |
 |---|---|---|
@@ -91,9 +104,9 @@ Against it, for `cached`:
 
 The two comparisons ran under different loads, so a difference between the columns is not by itself
 Scala 3's share. In particular the +41 % that JDK 21 alone showed did not appear in the median here,
-though one of the three new runs reached 767 MB. Task 1 found that JDK 21's G1 holds more
-old-generation garbage between marking cycles; the resync peak may be the same effect, but that is
-not shown. Task 1's `wle` figures have no counterpart until `wle` is run.
+though one of the three new runs reached 767 MB. The JDK 21 pull request (#750) found that JDK 21's
+G1 holds more old-generation garbage between marking cycles; the resync peak may be the same effect,
+but that is not shown. The `wle` figures of #750 have no counterpart until `wle` is run.
 
 ### Differences in the caches
 
