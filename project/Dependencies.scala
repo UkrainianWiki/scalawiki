@@ -13,6 +13,7 @@ object Dependencies {
   val JodaTimeV = "2.13.0"
   val JSoupV = "1.18.3"
   val LogbackClassicV = "1.5.15"
+  val MockitoScalaV = "2.2.5"
   val MockServerV = "5.15.0"
   val ReactiveStreamsV = "1.0.4"
   val RetryV = "0.3.6"
@@ -118,7 +119,6 @@ object Dependencies {
 
       val core = "org.specs2" %% "specs2-core" % SpecsV
       val matcherExtra = "org.specs2" %% "specs2-matcher-extra" % SpecsV
-      val mock = "org.specs2" %% "specs2-mock" % SpecsV
     }
 
   }

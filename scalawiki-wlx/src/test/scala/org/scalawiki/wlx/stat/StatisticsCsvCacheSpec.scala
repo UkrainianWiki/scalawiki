@@ -8,9 +8,9 @@ import org.scalawiki.wlx.query.ImageQuery.PageRevInfo
 import org.scalawiki.wlx.query.{ImageQuery, MonumentQuery}
 import org.scalawiki.wlx.DeletedImagesCsv.DeletedImage
 import org.scalawiki.wlx.{DeletedImagesCsv, ImageCsvExporter, ImageCsvImporter, ImageDB}
+import org.mockito.{ArgumentMatchersSugar, IdiomaticMockito}
 import org.specs2.concurrent.ExecutionEnv
 import org.specs2.matcher.FutureMatchers
-import org.specs2.mock.Mockito
 import org.specs2.mutable.Specification
 import spray.util.pimpFuture
 
@@ -21,7 +21,8 @@ import scala.util.Try
 
 class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
     extends Specification
-    with Mockito
+    with IdiomaticMockito
+    with ArgumentMatchersSugar
     with FutureMatchers {
 
   private val contest = Contest.WLEUkraine(2016)
@@ -120,7 +121,7 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       q.imageIdsFromCategory(prevContest) returns Future.successful(Seq(rev(2015L, 1L)))
       val gathered = stats(dir, q, startYear = Some(2014), csvCacheResync = true).gatherData(total = false)
       scala.concurrent.Await.result(started.future, scala.concurrent.duration.Duration("5s"))
-      there was no(q).imageIdsFromCategory(prevContest)
+      q.imageIdsFromCategory(prevContest) wasNever called
       first.success(Seq(rev(2014L, 1L)))
       gathered.await.imageDbByYear(2015) must beSome
     }
@@ -189,7 +190,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       val data = stats(dir, q2, startYear = Some(2015)).gatherData(total = false).await
 
       data.imageDbByYear(2015).map(_.images.map(_.title).toSeq) must beSome(Seq("File:A.jpg"))
-      there was no(q2).imagesFromCategory(prevContest)
+      q2.imagesFromCategory(prevContest) wasNever called
+      ok
     }
 
     "be fetched one year at a time when several years have no CSV" in {
@@ -203,7 +205,7 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       q.imagesFromCategory(contest) returns Future.successful(Nil)
 
       def fetched(c: Contest): Boolean =
-        Try(org.mockito.Mockito.verify(q).imagesFromCategory(c)).isSuccess
+        Try(q.imagesFromCategory(c) was called).isSuccess
       def waitFor(condition: => Boolean): Boolean =
         (1 to 100).exists { _ => condition || { Thread.sleep(50); false } }
 
@@ -264,7 +266,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       val data = stats(dir, q, startYear = Some(2015)).gatherData(total = false).await
 
       data.imageDbByYear(2015).map(_.images.map(_.title).toSeq) must beSome(Seq("File:P.jpg"))
-      there was no(q).imageIdsFromCategory(prevContest)
+      q.imageIdsFromCategory(prevContest) wasNever called
+      ok
     }
 
     "be loaded slim when read verbatim or resynced, but full with --export-images-csv" in {
@@ -321,7 +324,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
 
       data.imageDbByYear(2015).get.images.map(_.title).toSet must_==
         Set("File:Keep.jpg", "File:Edited-v2.jpg")
-      there was one(q).imagesWithTemplateByIds(prevContest, Set(2L))
+      q.imagesWithTemplateByIds(prevContest, Set(2L)) was called
+      ok
     }
 
     "with --csv-cache-resync: leave the CSV of an unchanged year as it is" in {
@@ -342,7 +346,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
 
       data.imageDbByYear(2015).get.images.map(_.title) must_== Seq("File:P.jpg")
       Files.getLastModifiedTime(csv) must_== writtenAt
-      there was no(q).imagesWithTemplateByIds(any[Contest], any[Set[Long]])
+      q.imagesWithTemplateByIds(any[Contest], any[Set[Long]]) wasNever called
+      ok
     }
 
     "with --csv-cache-resync: rewrite a changed year's CSV in full, but keep it slim in memory" in {
@@ -392,17 +397,17 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       }
 
       // never resynced: due, and the date is recorded
-      there was one(run()).imageIdsFromCategory(prevContest)
+      run().imageIdsFromCategory(prevContest) was called
       new String(Files.readAllBytes(dateFile)).trim must_== today.toString
 
       // resynced 6 days ago: not due
       Files.write(dateFile, today.minusDays(6).toString.getBytes)
-      there was no(run()).imageIdsFromCategory(prevContest)
+      run().imageIdsFromCategory(prevContest) wasNever called
       new String(Files.readAllBytes(dateFile)).trim must_== today.minusDays(6).toString
 
       // 7 days ago: due again
       Files.write(dateFile, today.minusDays(7).toString.getBytes)
-      there was one(run()).imageIdsFromCategory(prevContest)
+      run().imageIdsFromCategory(prevContest) was called
       new String(Files.readAllBytes(dateFile)).trim must_== today.toString
     }
 
@@ -430,7 +435,7 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
 
       data.imageDbByYear(2015).get.images.map(_.title).toSet must_==
         Set("File:Untouched.jpg", "File:LaterEdit-v2.jpg")
-      there was one(q).imagesWithTemplateByIds(prevContest, Set(2L))
+      q.imagesWithTemplateByIds(prevContest, Set(2L)) was called
       // kept row got its revid backfilled from the sweep
       ImageCsvImporter.imagesFromCsv(yearCsv(dir, 2015).toString)
         .find(_.title == "File:Untouched.jpg").flatMap(_.revId) must beSome(10L)
@@ -454,7 +459,7 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
 
       // nothing dropped, nothing refetched
       data.imageDbByYear(2015).get.images.map(_.title).toSet must_== (1 to 10).map(i => s"File:P$i.jpg").toSet
-      there was no(q).imagesWithTemplateByIds(any[Contest], any[Set[Long]])
+      q.imagesWithTemplateByIds(any[Contest], any[Set[Long]]) wasNever called
       new String(Files.readAllBytes(marker), "UTF-8") must_== "2000-01-01"
     }
   }
@@ -475,7 +480,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
 
       data.currentYearImageDb.images.map(_.title).toSet must_== Set("File:Old.jpg", "File:New.jpg")
       rowCount(yearCsv(dir, 2016)) must_== 2
-      there was no(q).imagesFromCategory(contest)
+      q.imagesFromCategory(contest) wasNever called
+      ok
     }
 
     "refetch a cached image whose revision changed" in {
@@ -492,7 +498,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       val data = stats(dir, q).gatherData(total = false).await
 
       data.currentYearImageDb.images.map(_.title).toSeq must_== Seq("File:Fixed.jpg")
-      there was one(q).imagesWithTemplateByIds(contest, Set(1L))
+      q.imagesWithTemplateByIds(contest, Set(1L)) was called
+      ok
     }
 
     "keep a refetched image in its cached position, appending only new ones" in {
@@ -531,7 +538,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       val data = stats(dir, q).gatherData(total = false).await
 
       data.currentYearImageDb.images.map(_.title).toSeq must_== Seq("File:RevDel.jpg")
-      there was no(q).imagesWithTemplateByIds(any[Contest], any[Set[Long]])
+      q.imagesWithTemplateByIds(any[Contest], any[Set[Long]]) wasNever called
+      ok
     }
 
     "keep cached rows when the sweep is empty but the category is not" in {
@@ -566,7 +574,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       val data = stats(dir, q).gatherData(total = false).await
 
       data.currentYearImageDb.images.map(_.title).toSeq must_== Seq("File:Keep.jpg")
-      there was no(q).imagesWithTemplateByIds(any[Contest], any[Set[Long]])
+      q.imagesWithTemplateByIds(any[Contest], any[Set[Long]]) wasNever called
+      ok
     }
 
     "keep the files Commons deleted in the deleted-files CSV, and drop those that only left the category" in {
@@ -670,7 +679,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       data.totalImageDb.images.head.monumentIds must_== Seq("123")
       data.totalImageDb.images.head must beTheSameAs(data.currentYearImageDb.images.head)
       ImageCsvImporter.imagesFromCsv(totalCsv(dir)).map(_.title) must_== Seq("File:X.jpg")
-      there was no(q).imagesWithTemplateByIds(any[Contest], any[Set[Long]])
+      q.imagesWithTemplateByIds(any[Contest], any[Set[Long]]) wasNever called
+      ok
     }
 
     "on a full fetch, cache only the images not in the per-year CSVs" in {
@@ -707,7 +717,7 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
 
       data.totalImageDb.images.map(_.title).toSeq must_== Seq("File:A.jpg", "File:X.jpg")
       // file 1 is synced by the per-year CSV, not refetched for the all-images one
-      there was no(q).imagesWithTemplateByIds(any[Contest], any[Set[Long]])
+      q.imagesWithTemplateByIds(any[Contest], any[Set[Long]]) wasNever called
       ImageCsvImporter.imagesFromCsv(totalCsv(dir)).map(_.title) must_== Seq("File:X.jpg")
     }
 
@@ -803,7 +813,7 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
       val data = stats(dir, q, csvCache = false).gatherData(total = false).await
 
       data.currentYearImageDb.images.map(_.title).toSeq must_== Seq("File:Fetched.jpg")
-      there was no(q).imageIdsFromCategory(contest)
+      q.imageIdsFromCategory(contest) wasNever called
       // cache file left untouched
       ImageCsvImporter.imagesFromCsv(yearCsv(dir, 2016).toString).map(_.title) must_== Seq("File:Cached.jpg")
     }
@@ -823,7 +833,8 @@ class StatisticsCsvCacheSpec(implicit ee: ExecutionEnv)
         imagesFromCsv = Some(dir.toString)).gatherData(total = false).await
 
       data.imageDbByYear(2015).map(_.images.map(_.title).toSeq) must beSome(Seq("File:Strict.jpg"))
-      there was no(q).imagesFromCategory(prevContest)
+      q.imagesFromCategory(prevContest) wasNever called
+      ok
     }
   }
 }

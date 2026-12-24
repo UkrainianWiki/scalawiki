@@ -55,8 +55,8 @@ lazy val commonSettings = Seq(
   libraryDependencies ++= Seq(
     Library.Specs2.core % Test,
     Library.Specs2.matcherExtra % Test,
-    Library.Specs2.mock % Test,
     "com.google.jimfs" % "jimfs" % JimFsV % Test,
+    "org.mockito" %% "mockito-scala" % MockitoScalaV % Test,
     "org.mock-server" % "mockserver-netty" % MockServerV % Test
   ),
   dependencyOverrides ++= Dependencies.overrides,
