@@ -5,7 +5,6 @@ import java.time.ZonedDateTime
 import org.scalawiki.dto.Revision
 import org.scalawiki.dto.filter.RevisionFilterDateAndUser
 import org.specs2.mutable.Specification
-import jp.ne.opt.chronoscala.Imports._
 
 class RevisionFilterSpec extends Specification {
 
@@ -14,10 +13,10 @@ class RevisionFilterSpec extends Specification {
     val now: ZonedDateTime = ZonedDateTime.now
 
     "filter from" in {
-      val r1 = Revision(1, 1).withTimeStamp(now - 2.months)
+      val r1 = Revision(1, 1).withTimeStamp(now.minusMonths(2))
       val r2 = Revision(2, 1).withTimeStamp(now)
 
-      val rf = new RevisionFilterDateAndUser(from = Some(now - 1.month))
+      val rf = new RevisionFilterDateAndUser(from = Some(now.minusMonths(1)))
 
       val filtered = rf(Seq(r1, r2))
 
@@ -26,10 +25,10 @@ class RevisionFilterSpec extends Specification {
     }
 
     "filter to" in {
-      val r1 = Revision(1, 1).withTimeStamp(now - 2.months)
+      val r1 = Revision(1, 1).withTimeStamp(now.minusMonths(2))
       val r2 = Revision(2, 1).withTimeStamp(now)
 
-      val rf = new RevisionFilterDateAndUser(to = Some(now - 1.month))
+      val rf = new RevisionFilterDateAndUser(to = Some(now.minusMonths(1)))
 
       val filtered = rf(Seq(r1, r2))
 
@@ -38,14 +37,14 @@ class RevisionFilterSpec extends Specification {
     }
 
     "filter from and to" in {
-      val r1 = Revision(1, 1).withTimeStamp(now - 3.months)
-      val r2 = Revision(2, 1).withTimeStamp(now - 2.months)
-      val r3 = Revision(3, 1).withTimeStamp(now - 1.months)
+      val r1 = Revision(1, 1).withTimeStamp(now.minusMonths(3))
+      val r2 = Revision(2, 1).withTimeStamp(now.minusMonths(2))
+      val r3 = Revision(3, 1).withTimeStamp(now.minusMonths(1))
       val r4 = Revision(4, 1).withTimeStamp(now)
 
       val rf = new RevisionFilterDateAndUser(
-        from = Some(now - 2.month),
-        to = Some(now - 1.month)
+        from = Some(now.minusMonths(2)),
+        to = Some(now.minusMonths(1))
       )
 
       val filtered = rf(Seq(r1, r2, r3, r4))

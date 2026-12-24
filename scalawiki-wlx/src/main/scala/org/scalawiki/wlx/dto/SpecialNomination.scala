@@ -2,8 +2,8 @@ package org.scalawiki.wlx.dto
 
 import com.typesafe.config.{Config, ConfigFactory}
 import org.scalawiki.dto.Image
+import org.scalawiki.util.ConfigReads._
 import org.scalawiki.wlx.query.MonumentQuery
-import net.ceedubs.ficus.Ficus._
 import org.scalawiki.wlx.MonumentDB
 import org.scalawiki.wlx.stat.ContestStat
 import org.scalawiki.wlx.stat.reports.DesnaRegionSpecialNomination
@@ -78,18 +78,18 @@ object SpecialNomination {
       .map(_.asScala.toSeq.map { c =>
         new SpecialNomination(
           c.getString("name"),
-          c.as[Option[String]]("listTemplate"),
-          c.as[Option[Seq[String]]]("pages").getOrElse(Nil),
-          c.as[Option[Seq[Int]]]("years").getOrElse(Nil),
+          optString(c, "listTemplate"),
+          optStrings(c, "pages").getOrElse(Nil),
+          optInts(c, "years").getOrElse(Nil),
           if (c.hasPath("cities")) {
-            c.getConfigList("cities").asScala.toSeq.map { citiConf =>
+            configs(c, "cities").map { citiConf =>
               val name = citiConf.getString("name")
               val code = citiConf.getString("code")
               lookupCity(name, code).head
             }
           } else Nil,
-          c.as[Option[String]]("fileTemplate"),
-          c.as[Option[String]]("mediaType").map { mediaType =>
+          optString(c, "fileTemplate"),
+          optString(c, "mediaType").map { mediaType =>
             require(
               mediaTypes.contains(mediaType),
               s"Unknown mediaType '$mediaType' of special nomination ${c.getString("name")}, " +
@@ -97,7 +97,7 @@ object SpecialNomination {
             )
             mediaType
           },
-          c.as[Option[String]]("idPrefix")
+          optString(c, "idPrefix")
         )
       })
       .getOrElse(Seq.empty)

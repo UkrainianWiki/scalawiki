@@ -109,8 +109,6 @@ lazy val core = Project("scalawiki-core", file("scalawiki-core"))
       Library.Pekko.httpCaching,
       Library.Play.json,
       "com.typesafe" % "config" % TypesafeConfigV,
-      "com.iheart" %% "ficus" % FicusV,
-      "jp.ne.opt" %% "chronoscala" % ChronoScalaV,
       "ch.qos.logback" % "logback-classic" % LogbackClassicV,
       "org.sweble.wikitext" % "swc-engine" % SwcEngineV exclude (
         "org.jsoup",
