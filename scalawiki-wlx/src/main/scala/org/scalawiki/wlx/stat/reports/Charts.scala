@@ -21,11 +21,11 @@ class Charts extends WithBot {
   val color2013 = new Color(255, 153, 0)
   val color2012 = new Color(51, 102, 204)
 
-  def saveAsJPEG(chart: JFreeChart, filename: String, width: Int, height: Int) {
+  def saveAsJPEG(chart: JFreeChart, filename: String, width: Int, height: Int): Unit = {
     ChartUtilities.saveChartAsJPEG(new File(filename), chart, width, height)
   }
 
-  def saveAsPNG(chart: JFreeChart, filename: String, width: Int, height: Int) {
+  def saveAsPNG(chart: JFreeChart, filename: String, width: Int, height: Int): Unit = {
     ChartUtilities.saveChartAsPNG(new File(filename), chart, width, height)
   }
 
@@ -162,7 +162,7 @@ class Charts extends WithBot {
       idsSeq: Seq[Set[String]],
       width: Int,
       height: Int
-  ) {
+  ): Unit = {
     val pieDataset = intersectionDataSet(years, idsSeq)
 
     val pieChart = createPieChart(pieDataset, title)
@@ -195,7 +195,7 @@ class Charts extends WithBot {
     }.toMap
 
     val yearsMap =
-      idsMap.mapValues(_.mkString(" & ")).groupBy(_._2).mapValues(_.map(_._1))
+      idsMap.view.mapValues(_.mkString(" & ")).groupBy(_._2).view.mapValues(_.map(_._1))
 
     val pieDataset = new DefaultPieDataset()
 
@@ -228,7 +228,7 @@ class Charts extends WithBot {
   def removeByIndex[T](seq: Seq[T], i: Int): Seq[T] =
     seq.take(i) ++ seq.drop(i + 1)
 
-  def saveCharts(chart: JFreeChart, name: String, width: Int, height: Int) {
+  def saveCharts(chart: JFreeChart, name: String, width: Int, height: Int): Unit = {
     // charts.saveAsJPEG(chart, name + ".jpg", width, height)
     saveAsPNG(chart, name + ".png", width, height)
     // charts.saveAsSVG(chart, name + ".svg", width, height)

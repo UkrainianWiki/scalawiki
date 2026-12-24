@@ -58,7 +58,7 @@ object ImageCsvExporter {
     if (outputDir.nonEmpty) s"$outputDir${java.io.File.separator}$name" else name
   }
 
-  def export(
+  def `export`(
       imageDb: ImageDB,
       campaign: String,
       isCurrent: Boolean,

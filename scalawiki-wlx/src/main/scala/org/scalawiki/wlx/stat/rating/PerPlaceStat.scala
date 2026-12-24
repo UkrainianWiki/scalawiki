@@ -9,6 +9,7 @@ case class PerPlaceStat(
   val distribution = placeByMonument.values
     .map(place => imagesPerPlace.getOrElse(place, 0))
     .groupBy(identity)
+    .view
     .mapValues(_.size)
     .toMap
 }
@@ -113,6 +114,7 @@ object PerPlaceStat {
     )
       yield (place -> imageDB.byId(id).size))
       .groupBy(_._1)
+      .view
       .mapValues(_.map(_._2).sum)
 
     PerPlaceStat(imagesPerPlace.toMap, monumentDb.placeByMonumentId)

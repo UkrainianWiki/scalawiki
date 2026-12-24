@@ -125,10 +125,10 @@ class KoatuuNewSpec extends Specification {
       )
 
       val regionToIds =
-        Ukraine.byRegion(idToName.keySet).mapValues(_.head).toMap
+        Ukraine.byRegion(idToName.keySet).view.mapValues(_.head).toMap
       regionToIds.keySet.flatMap(_.parent().map(_.name)) === Set("Київ")
 
-      regionToIds.map(_.swap).mapValues(_.name).toMap === idToName
+      regionToIds.map(_.swap).view.mapValues(_.name).toMap === idToName
     }
 
     "contain Kyiv oblast regions" in {

@@ -50,7 +50,7 @@ object RevisionStat {
         .sum
     }
 
-    val byUserSize = annotation.byUserContent
+    val byUserSize = annotation.byUserContent.view
       .mapValues(_.map(_.getBytes(StandardCharsets.UTF_8).length.toLong).sum)
       .toMap
 

@@ -2,7 +2,7 @@ package org.scalawiki.bots.museum
 
 import com.typesafe.config.{Config, ConfigFactory}
 
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 
 object ImageTemplate {
 

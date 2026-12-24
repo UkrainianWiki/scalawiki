@@ -40,7 +40,7 @@ class ImageCsvImporterSpec extends Specification {
   def roundTrip(images: Seq[Image]): Seq[Image] = {
     val dir = Files.createTempDirectory("image-csv-import-spec")
     val imageDb = new ImageDB(prevContest, images, None)
-    ImageCsvExporter.export(imageDb, prevContest.campaign, isCurrent = false, dir.toString)
+    ImageCsvExporter.`export`(imageDb, prevContest.campaign, isCurrent = false, dir.toString)
     val path = ImageCsvExporter.filename(prevContest.campaign, prevContest.year, isCurrent = false, dir.toString)
     ImageCsvImporter.imagesFromCsv(path)
   }
@@ -49,12 +49,12 @@ class ImageCsvImporterSpec extends Specification {
 
     "round-trip a fully populated image" in {
       val imported = roundTrip(Seq(fullImage))
-      imported must_== Seq(fullImage)
+      imported === Seq(fullImage)
     }
 
     "round-trip an image with only optional fields absent" in {
       val imported = roundTrip(Seq(minimalImage))
-      imported must_== Seq(minimalImage)
+      imported === Seq(minimalImage)
     }
 
     "round-trip the last revision id and timestamp" in {
@@ -63,7 +63,7 @@ class ImageCsvImporterSpec extends Specification {
         revTs = Some(ZonedDateTime.parse("2024-01-02T03:04:05Z"))
       )
       val imported = roundTrip(Seq(withRev))
-      imported must_== Seq(withRev)
+      imported === Seq(withRev)
       imported.head.revId must beSome(987654321L)
       imported.head.revTs must beSome(ZonedDateTime.parse("2024-01-02T03:04:05Z"))
     }
@@ -78,7 +78,7 @@ class ImageCsvImporterSpec extends Specification {
         w.println("File:Legacy.jpg,42,14-101-0001")
       } finally w.close()
       val imported = ImageCsvImporter.imagesFromCsv(path)
-      imported.map(_.title) must_== Seq("File:Legacy.jpg")
+      imported.map(_.title) === Seq("File:Legacy.jpg")
       imported.head.revId must beNone
       imported.head.revTs must beNone
     }
@@ -86,21 +86,21 @@ class ImageCsvImporterSpec extends Specification {
     "round-trip metadata with only camera present" in {
       val cameraOnly = fullImage.copy(metadata = Some(ImageMetadata(Map("Model" -> "Nikon D850"))))
       val imported = roundTrip(Seq(cameraOnly))
-      imported must_== Seq(cameraOnly)
+      imported === Seq(cameraOnly)
     }
 
     "preserve monument id and category order/membership" in {
       val imported = roundTrip(Seq(fullImage))
-      imported.head.monumentIds must_== Seq("14-101-0001", "14-101-0002")
-      imported.head.categories must_== Set("WLM 2022", "Kyiv")
-      imported.head.specialNominations must_== Set("WLM2022-UA-interior")
+      imported.head.monumentIds === Seq("14-101-0001", "14-101-0002")
+      imported.head.categories === Set("WLM 2022", "Kyiv")
+      imported.head.specialNominations === Set("WLM2022-UA-interior")
     }
 
     "drop rows failing the keep filter" in {
       val dir = Files.createTempDirectory("image-csv-keep-spec")
-      ImageCsvExporter.export(new ImageDB(prevContest, Seq(fullImage, minimalImage), None), prevContest.campaign, isCurrent = false, dir.toString)
+      ImageCsvExporter.`export`(new ImageDB(prevContest, Seq(fullImage, minimalImage), None), prevContest.campaign, isCurrent = false, dir.toString)
       val path = ImageCsvExporter.filename(prevContest.campaign, prevContest.year, isCurrent = false, dir.toString)
-      ImageCsvImporter.imagesFromCsv(path, _.pageId.isDefined) must_== Seq(fullImage)
+      ImageCsvImporter.imagesFromCsv(path, _.pageId.isDefined) === Seq(fullImage)
     }
 
     "share equal values between images, also across files read with the same pool" in {
@@ -108,8 +108,8 @@ class ImageCsvImporterSpec extends Specification {
       val nextYear = prevContest.copy(year = prevContest.year + 1)
       val other = fullImage.copy(title = "File:Other.jpg", pageId = Some(7L))
       val nextYearImage = fullImage.copy(title = "File:Next year.jpg", pageId = Some(8L))
-      ImageCsvExporter.export(new ImageDB(prevContest, Seq(fullImage, other), None), prevContest.campaign, isCurrent = false, dir.toString)
-      ImageCsvExporter.export(new ImageDB(nextYear, Seq(nextYearImage), None), prevContest.campaign, isCurrent = false, dir.toString)
+      ImageCsvExporter.`export`(new ImageDB(prevContest, Seq(fullImage, other), None), prevContest.campaign, isCurrent = false, dir.toString)
+      ImageCsvExporter.`export`(new ImageDB(nextYear, Seq(nextYearImage), None), prevContest.campaign, isCurrent = false, dir.toString)
 
       val pool = new ImageCsvImporter.ValuePool
       val first = ImageCsvImporter.imagesFromCsv(
@@ -117,7 +117,7 @@ class ImageCsvImporterSpec extends Specification {
       val second = ImageCsvImporter.imagesFromCsv(
         ImageCsvExporter.filename(prevContest.campaign, nextYear.year, isCurrent = false, dir.toString), pool = pool)
 
-      first ++ second must_== Seq(fullImage, other, nextYearImage)
+      first ++ second === Seq(fullImage, other, nextYearImage)
       val (a, b, c) = (first(0), first(1), second(0))
       (b.author eq a.author) must beTrue
       (c.author eq a.author) must beTrue
@@ -141,7 +141,7 @@ class ImageCsvImporterSpec extends Specification {
         monumentIds = Seq("14-101-0001")
       )
       val imported = roundTrip(Seq(cyrillic))
-      imported must_== Seq(cyrillic)
+      imported === Seq(cyrillic)
     }
   }
 
@@ -149,7 +149,7 @@ class ImageCsvImporterSpec extends Specification {
 
     "accept a CSV the exporter writes now" in {
       val dir = Files.createTempDirectory("image-csv-columns-spec")
-      ImageCsvExporter.export(new ImageDB(prevContest, Seq(fullImage), None), prevContest.campaign, isCurrent = false, dir.toString)
+      ImageCsvExporter.`export`(new ImageDB(prevContest, Seq(fullImage), None), prevContest.campaign, isCurrent = false, dir.toString)
       ImageCsvImporter.hasCurrentColumns(
         ImageCsvExporter.filename(prevContest.campaign, prevContest.year, isCurrent = false, dir.toString)
       ) must beTrue
@@ -192,27 +192,27 @@ class ImageCsvImporterSpec extends Specification {
 
     def csvOf(images: Seq[Image]): String = {
       val dir = Files.createTempDirectory("image-csv-slim-spec")
-      ImageCsvExporter.export(new ImageDB(prevContest, images, None), prevContest.campaign, isCurrent = false, dir.toString)
+      ImageCsvExporter.`export`(new ImageDB(prevContest, images, None), prevContest.campaign, isCurrent = false, dir.toString)
       ImageCsvExporter.filename(prevContest.campaign, prevContest.year, isCurrent = false, dir.toString)
     }
 
     "keep only the fields past years are read for" in {
-      ImageCsvImporter.slim(withEverything, new ImageCsvImporter.ValuePool) must_== expectedSlim
-      ImageCsvImporter.imagesFromCsv(csvOf(Seq(withEverything)), slim = true) must_== Seq(expectedSlim)
+      ImageCsvImporter.slim(withEverything, new ImageCsvImporter.ValuePool) === expectedSlim
+      ImageCsvImporter.imagesFromCsv(csvOf(Seq(withEverything)), slim = true) === Seq(expectedSlim)
     }
 
     "keep the upload date when there is no EXIF date" in {
       val noExif = withEverything.copy(metadata = Some(ImageMetadata(Map("Model" -> "Canon EOS 5D"))))
       val expected = expectedSlim.copy(metadata = None, date = Some(sampleDate))
-      ImageCsvImporter.slim(noExif, new ImageCsvImporter.ValuePool) must_== expected
-      ImageCsvImporter.imagesFromCsv(csvOf(Seq(noExif)), slim = true) must_== Seq(expected)
+      ImageCsvImporter.slim(noExif, new ImageCsvImporter.ValuePool) === expected
+      ImageCsvImporter.imagesFromCsv(csvOf(Seq(noExif)), slim = true) === Seq(expected)
     }
 
     "read a CSV slim exactly as slimming its full images" in {
       val images = Seq(withEverything, minimalImage, fullImage.copy(title = "File:No metadata.jpg", metadata = None))
       val path = csvOf(images)
       val pool = new ImageCsvImporter.ValuePool
-      ImageCsvImporter.imagesFromCsv(path, slim = true) must_==
+      ImageCsvImporter.imagesFromCsv(path, slim = true) ===
         ImageCsvImporter.imagesFromCsv(path).map(ImageCsvImporter.slim(_, pool))
     }
   }
@@ -224,7 +224,7 @@ class ImageCsvImporterSpec extends Specification {
       val imageDb = new ImageDB(prevContest, Seq(fullImage), None)
       ImageCsvExporter.exportTotal(imageDb, prevContest.campaign, dir.toString)
       val path = ImageCsvExporter.totalFilename(prevContest.campaign, dir.toString)
-      ImageCsvImporter.imagesFromCsv(path) must_== Seq(fullImage)
+      ImageCsvImporter.imagesFromCsv(path) === Seq(fullImage)
     }
 
     "leave out Commons copies of per-year images, keeping other rows and uk.wiki rows with the same page id" in {
@@ -239,7 +239,7 @@ class ImageCsvImporterSpec extends Specification {
       val perYear = Seq(new ImageDB(prevContest, Seq(fullImage), None))
       ImageCsvExporter.exportTotal(total, prevContest.campaign, dir.toString, perYear)
       val path = ImageCsvExporter.totalFilename(prevContest.campaign, dir.toString)
-      ImageCsvImporter.imagesFromCsv(path) must_== Seq(extra, wikiSameId)
+      ImageCsvImporter.imagesFromCsv(path) === Seq(extra, wikiSameId)
     }
 
     "write a header-only file when every image is in a per-year CSV" in {

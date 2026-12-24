@@ -18,7 +18,7 @@ object RvPropArgs {
     Tags
   )
   val argsByName: Map[String, RvPropArg] =
-    args.groupBy(_.name).mapValues(_.head).toMap
+    args.groupBy(_.name).view.mapValues(_.head).toMap
 
   def byNames(names: Seq[String]): Seq[RvPropArg] = {
     names.flatMap(argsByName.get)

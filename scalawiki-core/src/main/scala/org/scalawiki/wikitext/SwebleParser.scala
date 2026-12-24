@@ -11,7 +11,7 @@ import scala.collection.mutable
 
 trait SwebleParser {
 
-  import scala.collection.JavaConverters._
+  import scala.jdk.CollectionConverters._
 
   def config: WikiConfig
 

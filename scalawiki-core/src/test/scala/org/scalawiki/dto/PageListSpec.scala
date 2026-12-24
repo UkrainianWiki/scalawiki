@@ -15,8 +15,8 @@ class PageListSpec extends Specification {
 
       val converted = pages.allPages.flatMap(Image.fromPage(Some("Monument Ukraine"))).toSeq
       converted must haveSize(1)
-      converted.head.monumentIds must_== Seq("123")
-      converted.head.date must_== image.date
+      converted.head.monumentIds === Seq("123")
+      converted.head.date === image.date
     }
 
     "retain every continued image version with the latest version first" in {
@@ -26,8 +26,8 @@ class PageListSpec extends Specification {
       val pages = new PageList()
       pages.addPages(Seq(page))
       pages.addPages(Seq(page.copy(images = Seq(older))))
-      pages.allPages.head.images must_== Seq(latest, older)
-      Image.fromPageImages(pages.allPages.head).flatMap(_.date) must_== latest.date
+      pages.allPages.head.images === Seq(latest, older)
+      Image.fromPageImages(pages.allPages.head).flatMap(_.date) === latest.date
     }
   }
 }

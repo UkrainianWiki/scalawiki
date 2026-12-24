@@ -56,7 +56,7 @@ case class SpecialNomination(
 
 object SpecialNomination {
 
-  import scala.collection.JavaConverters._
+  import scala.jdk.CollectionConverters._
 
   /** [[SpecialNomination.mediaType]] of a nomination for videos. */
   val Video = "video"

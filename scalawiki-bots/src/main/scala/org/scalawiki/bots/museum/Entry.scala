@@ -137,7 +137,7 @@ case class Entry(
   }
 
   def toConfig: Config = {
-    import scala.collection.JavaConverters._
+    import scala.jdk.CollectionConverters._
 
     val javaMaps = imagesMaps.map(_.asJava).asJava
     val imagesConf = ConfigValueFactory.fromIterable(javaMaps)

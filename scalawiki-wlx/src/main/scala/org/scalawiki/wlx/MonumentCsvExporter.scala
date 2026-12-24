@@ -31,7 +31,7 @@ object MonumentCsvExporter {
     // (no arbitrary timeout) rather than propagate a Future through `main`.
     val maps = Await.result(monumentQuery.byMonumentTemplateMaps(), Duration.Inf)
     val mapping = UaUkJsonMapping.load("monuments_config/ua_uk.json")
-    export(maps, mapping, path)
+    `export`(maps, mapping, path)
   }
 
   /** Export monument rows to a CSV file.
@@ -44,7 +44,7 @@ object MonumentCsvExporter {
     * @param mapping    loaded UaUkMapping (from UaUkJsonMapping.load)
     * @param outputPath path to the output CSV file
     */
-  def export(
+  def `export`(
       rows: Iterable[Map[String, String]],
       mapping: UaUkMapping,
       outputPath: String

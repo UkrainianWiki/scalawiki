@@ -24,7 +24,7 @@ class RecentlyTaken(val stat: ContestStat) extends Reporter {
     val filesList = stat.config
       .flatMap(_.recentlyTakenFiles)
       .toList
-      .flatMap(file => scala.io.Source.fromFile(file).getLines.toList)
+      .flatMap(file => scala.io.Source.fromFile(file).getLines().toList)
 
     val images = stat.currentYearImageDb.images.filter { i =>
       i.metadata.exists(_.date.exists(_.isAfter(latestAllowedPictured))) &&

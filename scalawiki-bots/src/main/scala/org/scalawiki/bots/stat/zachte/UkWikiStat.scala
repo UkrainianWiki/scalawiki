@@ -5,12 +5,12 @@ import org.jsoup.Jsoup
 import org.scalawiki.MwBot
 import org.scalawiki.http.HttpClient
 
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 import scala.concurrent.ExecutionContext.Implicits.global
 
 object UkWikiStat {
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val system = ActorSystem()
     val http = HttpClient.get(system)
     val bot = MwBot.fromHost(MwBot.commons)

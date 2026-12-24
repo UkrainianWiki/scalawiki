@@ -21,7 +21,7 @@ class MonumentCsvExporterSpec extends Specification with Mockito {
   ): String = {
     val path = Files.createTempFile("monument-csv-test", ".csv")
     try {
-      MonumentCsvExporter.export(rows, mapping, path.toString)
+      MonumentCsvExporter.`export`(rows, mapping, path.toString)
       new String(Files.readAllBytes(path))
     } finally {
       Files.deleteIfExists(path)
@@ -39,11 +39,11 @@ class MonumentCsvExporterSpec extends Specification with Mockito {
       val rows = Seq(Map("назва" -> "Церква", "ID" -> "14-101-0001"))
       val content = exportToString(rows, realMapping)
       val parsed = parseCsv(content)
-      parsed.size must_== 2           // header + 1 data row
+      parsed.size === 2           // header + 1 data row
       parsed.head must contain("name")
       parsed.head must contain("id")
       val idIdx = parsed.head.indexOf("id")
-      parsed(1)(idIdx) must_== "14-101-0001"
+      parsed(1)(idIdx) === "14-101-0001"
     }
 
     "write union of keys from multiple rows with different fields" in {
@@ -58,22 +58,22 @@ class MonumentCsvExporterSpec extends Specification with Mockito {
       header must contain("name")
       header must contain("adm2")
       // rows should have blanks for missing fields
-      parsed.size must_== 3
+      parsed.size === 3
     }
 
     "escape commas, quotes, and newlines in values" in {
       val rows = Seq(Map("назва" -> "A, B \"C\"\nD"))
       val content = exportToString(rows, realMapping)
       val parsed = parseCsv(content)
-      parsed.size must_== 2
+      parsed.size === 2
       val nameIdx = parsed.head.indexOf("name")
-      parsed(1)(nameIdx) must_== "A, B \"C\"\nD"
+      parsed(1)(nameIdx) === "A, B \"C\"\nD"
     }
 
     "produce no output file for empty input" in {
       val path = Files.createTempFile("monument-csv-empty", ".csv")
       Files.deleteIfExists(path)   // ensure it doesn't exist
-      MonumentCsvExporter.export(Seq.empty, realMapping, path.toString)
+      MonumentCsvExporter.`export`(Seq.empty, realMapping, path.toString)
       Files.exists(path) must beFalse
     }
 
@@ -84,14 +84,14 @@ class MonumentCsvExporterSpec extends Specification with Mockito {
       val header = parsed.head
       header must contain("adm0")
       val adm0Idx = header.indexOf("adm0")
-      parsed(1)(adm0Idx) must_== "ua"
+      parsed(1)(adm0Idx) === "ua"
     }
 
     "produce deterministic column order across multiple runs" in {
       val rows = Seq(Map("ID" -> "1", "назва" -> "A", "район" -> "R"))
       val content1 = exportToString(rows, realMapping)
       val content2 = exportToString(rows, realMapping)
-      parseCsv(content1).head must_== parseCsv(content2).head
+      parseCsv(content1).head === parseCsv(content2).head
     }
   }
 

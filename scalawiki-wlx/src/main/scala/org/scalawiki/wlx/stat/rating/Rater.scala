@@ -6,7 +6,7 @@ import org.scalawiki.wlx.ImageDB
 import org.scalawiki.wlx.stat.ContestStat
 
 import java.time.LocalDate
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 import scala.util.Try
 
 trait Rater {

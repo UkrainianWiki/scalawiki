@@ -3,7 +3,7 @@ package org.scalawiki.dto.markup
 import de.fau.cs.osr.ptk.common.ast.RtData
 import org.sweble.wikitext.parser.nodes.{WtTemplate, WtTemplateArgument}
 
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 import scala.collection.mutable
 
 case class SwTemplate(wtNode: WtTemplate) extends SwNode {

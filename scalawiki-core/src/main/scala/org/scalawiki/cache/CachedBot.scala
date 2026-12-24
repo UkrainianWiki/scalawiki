@@ -10,7 +10,7 @@ import java.nio.file.{
 }
 import java.security.MessageDigest
 
-import org.rogach.scallop.ScallopConf
+import org.rogach.scallop.{ScallopConf, stringConverter}
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.{MwBot, MwBotImpl}
 import org.scalawiki.dto.{MwException, Page, Site}

@@ -1,6 +1,6 @@
 package org.scalawiki.bots
 
-import org.rogach.scallop.ScallopConf
+import org.rogach.scallop.{ScallopConf, stringConverter}
 
 case class PageGenConfig(
     cat: Seq[String] = Seq.empty, // ,

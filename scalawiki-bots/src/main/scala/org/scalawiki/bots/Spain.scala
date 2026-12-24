@@ -22,7 +22,7 @@ object Spain {
 
   var bot: MwBot = _
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     bot = MwBot.fromHost(MwBot.commons)
 
     val action = Action(

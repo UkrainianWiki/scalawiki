@@ -70,7 +70,7 @@ class MonumentQueryApiSpec extends Specification with Mockito {
       query.byMonumentTemplateMaps() returns Future.successful(Seq(rawRow))
       val result = Await.result(query.byMonumentTemplateMaps(), 5.seconds).toSeq
       result must haveSize(1)
-      result.head must_== rawRow
+      result.head === rawRow
     }
 
     "byMonumentTemplate returns Monument objects" in {
@@ -79,7 +79,7 @@ class MonumentQueryApiSpec extends Specification with Mockito {
       query.byMonumentTemplate() returns Future.successful(Seq(monument))
       val result = Await.result(query.byMonumentTemplate(), 5.seconds)
       result must haveSize(1)
-      result.head.id must_== "14-101-0001"
+      result.head.id === "14-101-0001"
     }
 
     "byMonumentTemplateMaps is an abstract method on MonumentQuery trait" in {

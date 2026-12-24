@@ -19,7 +19,7 @@ object Events {
 
   import net.ceedubs.ficus.Ficus._
 
-  import scala.collection.JavaConverters._
+  import scala.jdk.CollectionConverters._
 
   def fromConfig(c: Config) =
     new ArticlesEvent(
@@ -38,7 +38,7 @@ object Events {
     (contests, weeks)
   }
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val (contests, weeks) = events()
 
     println(s"Contests: ${contests.mkString("\n")}")

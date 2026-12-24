@@ -145,7 +145,7 @@ class Parser(val action: Action) {
     (json \ "continue")
       .asOpt[JsObject]
       .map(
-        _.value
+        _.value.view
           .mapValues[String] {
             case JsNumber(n) => n.toString()
             case JsString(s) => s

@@ -12,7 +12,7 @@ class Annotation(val page: Page) {
 
   val annotation = createAnnotation(revisions :+ Annotation.revision0)
 
-  import scala.collection.JavaConverters._
+  import scala.jdk.CollectionConverters._
   val annotatedElements: Seq[AnnotatedElement[Revision, String]] =
     annotation.toSeq
       .flatMap(_.iterator().asScala.toSeq)
@@ -20,15 +20,17 @@ class Annotation(val page: Page) {
 
   val byRevisionContent: Map[Revision, Seq[String]] = annotatedElements
     .groupBy(_.getRevision)
+    .view
     .mapValues(_.map(_.getElement))
     .toMap
   val byUserContent: Map[String, Seq[String]] = annotatedElements
     .groupBy(_.getRevision.user.flatMap(_.name).getOrElse(""))
+    .view
     .mapValues(_.map(_.getElement))
     .toMap
 
-  val byRevisionSize = byRevisionContent.mapValues(_.map(_.length).sum)
-  val byUserSize = byUserContent.mapValues(_.map(_.length).sum)
+  val byRevisionSize = byRevisionContent.view.mapValues(_.map(_.length).sum)
+  val byUserSize = byUserContent.view.mapValues(_.map(_.length).sum)
 
   def createAnnotation(
       revisions: Seq[Revision]

@@ -52,8 +52,8 @@ class ImageQueryApiSpec extends Specification {
       }
       Await.result(Future.sequence(Seq(first, second)), 10.seconds)
       val ids = requested.result()
-      ids.size must_== 12000
-      ids.toSet must_== (1L to 12000L).toSet
+      ids.size === 12000
+      ids.toSet === (1L to 12000L).toSet
       bot.peak.get must beLessThanOrEqualTo(2)
     }
 
@@ -64,7 +64,7 @@ class ImageQueryApiSpec extends Specification {
       bot.take()._2.failure(new RuntimeException("network failed"))
       bot.take()._2.success(Nil)
       Await.result(result, 5.seconds) must throwA[RuntimeException]("network failed")
-      bot.calls.get must_== 2
+      bot.calls.get === 2
     }
   }
 
@@ -81,8 +81,8 @@ class ImageQueryApiSpec extends Specification {
         }
       }
       val missing = Await.result(new ImageQueryApi(bot, new AsyncGate(2)).missingPageIds((1L to 120L).toSet), 5.seconds)
-      missing must_== Set(7L, 99L)
-      asked.size must_== 3
+      missing === Set(7L, 99L)
+      asked.size === 3
     }
   }
 

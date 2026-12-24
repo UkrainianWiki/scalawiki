@@ -131,7 +131,7 @@ object WriteWatcher {
     * Each write is started (`op()` invoked) outside the lock. */
   private def drain()(implicit ec: ExecutionContext): Unit = {
     var next: () => Unit = null
-    do {
+    while ({
       next = lock.synchronized {
         if (running >= maxConcurrent) null
         else
@@ -143,7 +143,8 @@ object WriteWatcher {
           }
       }
       if (next != null) next()
-    } while (next != null)
+      next != null
+    }) ()
   }
 
   private def runTask[T](

@@ -21,7 +21,7 @@ object Output {
   ) = {
     val regions = monumentDb.contest.country.regionById
 
-    for ((typ, size) <- monumentDb._byType.mapValues(_.size).toSeq.sortBy(-_._2)) {
+    for ((typ, size) <- monumentDb._byType.view.mapValues(_.size).toSeq.sortBy(-_._2)) {
       val byRegion = monumentDb._byTypeAndRegion(typ)
 
       val regionStat = byRegion.toSeq
@@ -89,7 +89,7 @@ object Output {
           .groupBy { case (_, rate, rateId) =>
             (rate, rateId)
           }
-          .mapValues(_.map(_._1))
+          .view.mapValues(_.map(_._1))
           .toSeq
           .sortBy(-_._1._1)
 
@@ -120,7 +120,7 @@ object Output {
           .groupBy { case (_, rate, rateId) =>
             (rate, rateId)
           }
-          .mapValues(_.map(_._1))
+          .view.mapValues(_.map(_._1))
           .toSeq
           .sortBy(-_._1._1)
 
@@ -403,7 +403,7 @@ object Output {
       .groupBy { case (region, ids) =>
         region.parent().get.name
       }
-      .mapValues(_.keySet.map(_.name))
+      .view.mapValues(_.keySet.map(_.name))
 
     byParent.map { case (parent, regions) =>
       val pageName = s"Вікіпедія:${imageDb.contest.contestType.name}/$parent"

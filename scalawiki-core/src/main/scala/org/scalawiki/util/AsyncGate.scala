@@ -28,7 +28,7 @@ final class AsyncGate(maxConcurrent: Int) {
 
   private def drain(): Unit = {
     var next: () => Unit = null
-    do {
+    while ({
       next = lock.synchronized {
         if (running >= maxConcurrent || waiting.isEmpty) null
         else {
@@ -37,6 +37,7 @@ final class AsyncGate(maxConcurrent: Int) {
         }
       }
       if (next != null) next()
-    } while (next != null)
+      next != null
+    }) ()
   }
 }

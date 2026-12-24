@@ -43,7 +43,7 @@ object Katotth {
   }
 
   lazy val toKatotth: Map[String, Seq[String]] =
-    toKoatuu.toSeq.groupBy(_._2).mapValues(_.map(_._1)).toMap
+    toKoatuu.toSeq.groupBy(_._2).view.mapValues(_.map(_._1)).toMap
 
   def toFlat(row: Seq[String]): AdmDivisionFlat = {
     val mainLevels =

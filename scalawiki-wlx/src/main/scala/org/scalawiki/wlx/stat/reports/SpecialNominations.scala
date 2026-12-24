@@ -133,7 +133,7 @@ class SpecialNominations(stat: ContestStat, imageDb: ImageDB) {
           .groupBy { id =>
             monumentDb.placeByMonumentId.getOrElse(id, "Unknown")
           }
-          .mapValues(_.toSet)
+          .view.mapValues(_.toSet)
           .toMap
 
         val imagesPage = regionsPage + "_" + region.name.replace(' ', '_')

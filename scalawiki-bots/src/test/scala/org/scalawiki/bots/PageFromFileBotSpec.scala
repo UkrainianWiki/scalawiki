@@ -101,7 +101,6 @@ class PageFromFileBotSpec extends Specification {
         s"$maxMemMB MB heap should be enough to process at least $articles articles"
       )
 
-      new StringBuilder().append()
       val text = Array
         .fill(lines) {
           Array.fill(words)("wikitext").mkString(" ")

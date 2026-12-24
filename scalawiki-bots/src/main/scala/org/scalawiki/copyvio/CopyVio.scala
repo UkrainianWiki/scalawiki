@@ -15,7 +15,7 @@ import scala.concurrent.Future
 
 class CopyVio(val http: HttpClient) {
 
-  implicit val sourceReads =
+  implicit val sourceReads: Reads[CopyVioSource] =
     ((__ \ "url").read[String] ~
       (__ \ "confidence").read[Double] ~
       (__ \ "violation").read[String] ~
@@ -66,7 +66,7 @@ object CopyVio extends WithBot with QueryLibrary {
     bot.run(action)
   }
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val copyVio = new CopyVio(HttpClient.get())
 
     for (

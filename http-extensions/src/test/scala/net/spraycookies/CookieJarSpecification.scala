@@ -39,7 +39,7 @@ object CookieJarSpecification extends Properties("CookieHandling") {
         Gen.choose(0x3c, 0x5b),
         Gen.choose(0x5d, 0x7e)
       )
-      .map(i ⇒ i.toChar)
+      .map(i => i.toChar)
     Gen
       .containerOf[List, Char](genCookieValueChar)
       .suchThat(_ != Nil)
@@ -47,17 +47,17 @@ object CookieJarSpecification extends Properties("CookieHandling") {
   }
 
   val genBareCookie = for {
-    name ← genToken
-    value ← genCookieValue
+    name <- genToken
+    value <- genCookieValue
   } yield HttpCookie(name, value)
 
   val genBareCookieList = Gen.containerOf[List, HttpCookie](genBareCookie)
 
-  property("withCookies") = forAll(genBareCookieList) { cookies ⇒
+  property("withCookies") = forAll(genBareCookieList) { cookies =>
     {
       val jar = new CookieJar(emptyTldlist)
 
-      val addingPipeline = (req: HttpRequest) ⇒ {
+      val addingPipeline = (req: HttpRequest) => {
         val resp = HttpResponse()
         Future {
           val setCookieHeaders = cookies.map(`Set-Cookie`(_))
@@ -65,22 +65,22 @@ object CookieJarSpecification extends Properties("CookieHandling") {
         }
       }
 
-      val testingPipeline = (req: HttpRequest) ⇒ {
+      val testingPipeline = (req: HttpRequest) => {
         Future {
           val httpCookies = req.headers
-            .collect({ case Cookie(httpCookies) ⇒ httpCookies })
+            .collect({ case Cookie(httpCookies) => httpCookies })
             .flatten
           if (httpCookies.length > cookies.length)
             throw new Exception("received more cookies than expected")
           else if (
-            !cookies.forall(expected ⇒
-              httpCookies.exists(received ⇒ received.name == expected.name)
+            !cookies.forall(expected =>
+              httpCookies.exists(received => received.name == expected.name)
             )
           )
             throw new Exception("reponse didn't contain cookies for all names")
           else if (
-            !httpCookies.forall(received ⇒
-              cookies.exists(testcookie ⇒ testcookie.name == received.name)
+            !httpCookies.forall(received =>
+              cookies.exists(testcookie => testcookie.name == received.name)
             )
           )
             throw new Exception(
@@ -101,7 +101,7 @@ object CookieJarSpecification extends Properties("CookieHandling") {
           Await.result(fTestResult, 10.seconds)
           true
         } catch {
-          case t: Exception ⇒
+          case t: Exception =>
             println(s"test failed $t")
             false
         }

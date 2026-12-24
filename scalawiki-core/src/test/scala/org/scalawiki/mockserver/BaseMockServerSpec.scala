@@ -12,7 +12,7 @@ import org.scalawiki.MwBot
 import org.scalawiki.http.HttpClientPekko
 import org.specs2.mutable.Specification
 
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 import scala.concurrent.{Await, Future}
 
 class BaseMockServerSpec extends Specification with StubServer {
