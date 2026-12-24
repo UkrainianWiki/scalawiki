@@ -23,7 +23,6 @@ Modules (`build.sbt`):
 ```
 sbt compile              # compile all modules
 sbt test                 # run all tests (CI does this: sbt -v test)
-sbt test                 # run all tests against the default Scala version
 sbt scalawiki-wlx/test   # run tests for one module
 sbt "scalawiki-wlx/testOnly org.scalawiki.wlx.MonumentDbSpec"   # run a single spec
 sbt assembly             # build fat jars (scalawiki-wlx's assembly main class is org.scalawiki.wlx.stat.Statistics)

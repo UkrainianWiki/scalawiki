@@ -15,8 +15,8 @@ import scala.concurrent.Future
 
 object ListUpdater {
 
-  /** Update every list page for `monumentDb`. [[org.scalawiki.edit.PageUpdater]] processes the pages
-    * serially; callers chain the returned future so one list pass finishes before
+  /** Update every list page for `monumentDb`. [[org.scalawiki.edit.PageUpdater]] processes the
+    * pages serially; callers chain the returned future so one list pass finishes before
     * the next starts. */
   def updateLists(
       monumentDb: MonumentDB,
