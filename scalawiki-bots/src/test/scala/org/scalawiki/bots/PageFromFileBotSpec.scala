@@ -33,16 +33,16 @@ class PageFromFileBotSpec extends Specification {
     "support default start and end parameters" in {
       val pages = PageFromFileBot.pages(docExample).toBuffer
       pages.size === 2
-      pages.map(_.title) === titles
-      pages.flatMap(_.text) === texts
+      pages.map(_.title).toSeq === titles
+      pages.flatMap(_.text).toSeq === texts
     }
 
     "support windows newlines" in {
       val pages =
         PageFromFileBot.pages(docExample.replaceAll("\n", "\r\n")).toBuffer
       pages.size === 2
-      pages.map(_.title) === titles
-      pages.flatMap(_.text) === texts.map(_.replaceAll("\n", "\r\n"))
+      pages.map(_.title).toSeq === titles
+      pages.flatMap(_.text).toSeq === texts.map(_.replaceAll("\n", "\r\n"))
     }
 
     "support start and end parameters" in {
@@ -64,15 +64,15 @@ class PageFromFileBotSpec extends Specification {
         )
         .toBuffer
       pages.size === 2
-      pages.map(_.title) === titles
-      pages.flatMap(_.text) === texts
+      pages.map(_.title).toSeq === titles
+      pages.flatMap(_.text).toSeq === texts
     }
 
     "support noTitle" in {
       val pages = PageFromFileBot.pages(docExample, noTitle = true).toBuffer
       pages.size === 2
-      pages.map(_.title) === titles
-      pages.flatMap(_.text) === textsWithoutTitles
+      pages.map(_.title).toSeq === titles
+      pages.flatMap(_.text).toSeq === textsWithoutTitles
     }
 
     "join title in page text" in {

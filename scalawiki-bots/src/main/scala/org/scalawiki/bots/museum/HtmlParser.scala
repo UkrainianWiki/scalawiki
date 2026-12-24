@@ -23,7 +23,7 @@ object HtmlParser {
     val text = htmlText(html)
     text
       .split("\n")
-      .map(replaceWs _ andThen (_.trim))
+      .map(replaceWs andThen (_.trim))
       .filter(_.nonEmpty)
       .toList
   }

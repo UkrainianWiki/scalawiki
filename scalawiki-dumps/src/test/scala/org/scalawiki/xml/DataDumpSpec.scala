@@ -5,12 +5,13 @@ import java.nio.file.{FileSystem, Paths, Files, Path}
 import com.google.common.jimfs.{Configuration, Jimfs}
 import org.specs2.mutable.Specification
 import org.specs2.specification.BeforeEach
+import org.specs2.specification.core.Fragments
 
 class DataDumpSpec extends Specification with BeforeEach {
 
   val filename = "ukwiki-20150311-pages-articles-multistream.xml.bz2"
 
-  override def before = {}
+  override def before: Fragments = Fragments()
 
   "data dump" should {
     "fill data from filesystem" in {

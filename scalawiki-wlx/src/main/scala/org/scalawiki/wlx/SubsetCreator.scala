@@ -42,7 +42,7 @@ object SubsetCreator {
 
     val byRegion = subset.groupBy(m => Monument.getRegionId(m.id))
 
-    val regionIds = SortedSet(byRegion.keys.toSeq: _*)
+    val regionIds = SortedSet(byRegion.keys.toSeq*)
 
     val regionOnPage = false
 
@@ -79,7 +79,7 @@ object SubsetCreator {
         byRegion(regionId).filterNot(_.page.contains(specialNomination))
 
       val byPage = regionMonuments.groupBy(_.page)
-      val pages = SortedSet(byPage.keys.toSeq: _*)
+      val pages = SortedSet(byPage.keys.toSeq*)
 
       for (page <- pages) {
         val title = page.replace("Вікіпедія:Вікі любить пам'ятки/", "")
@@ -123,7 +123,7 @@ object SubsetCreator {
         byRegion(regionId).filterNot(_.page.contains(specialNomination))
 
       val byPage = regionMonuments.groupBy(_.page)
-      val pages = SortedSet(byPage.keys.toSeq: _*)
+      val pages = SortedSet(byPage.keys.toSeq*)
 
       val buf = new StringBuffer
       buf.append(s"{{WLM $specialNomination}}\n__TOC__\n")

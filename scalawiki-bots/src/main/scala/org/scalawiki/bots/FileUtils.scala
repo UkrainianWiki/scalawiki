@@ -16,7 +16,7 @@ object FileUtils {
 
   val nl = System.lineSeparator
 
-  val byAlphaNumName = Ordering.by[SFile, String](_.name)(AlphaNumOrdering)
+  val byAlphaNumName = Ordering.by[SFile, String](_.name)(using AlphaNumOrdering)
 
   /** Read lines from file
     *
@@ -61,9 +61,9 @@ object FileUtils {
   def backupName(file: SFile): String = {
     val pattern = Pattern.quote(file.pathAsString) + "\\.(\\d+)"
     val maybeLast = file.parent
-      .glob(pattern)(PathMatcherSyntax.regex)
+      .glob(pattern)(using PathMatcherSyntax.regex)
       .toSeq
-      .sortBy(_.name)(AlphaNumOrdering)
+      .sortBy(_.name)(using AlphaNumOrdering)
       .lastOption
     val number = maybeLast.fold(1) { last =>
       pattern.r
@@ -98,7 +98,7 @@ object FileUtils {
   def list(dir: SFile, predicate: SFile => Boolean)(implicit
       order: Order = byAlphaNumName
   ): Seq[SFile] =
-    dir.list.filter(predicate).toSeq.sorted(order)
+    dir.list.filter(predicate).toSeq.sorted(using order)
 
   def isImage(f: SFile): Boolean = hasExt(f, Set(".jpg", ".tif"))
 

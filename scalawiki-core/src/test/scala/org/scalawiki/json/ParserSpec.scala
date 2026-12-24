@@ -6,7 +6,7 @@ import org.scalawiki.dto.cmd.query.prop.{Categories, ClLimit, LangLinks, LlLimit
 import org.scalawiki.dto.cmd.query.{PageIdsParam, Query, RedirectsParam, TitlesParam}
 import org.scalawiki.dto.{MwException, Page}
 import org.scalawiki.util.TestUtils._
-import org.specs2.matcher.MatchResult
+import org.specs2.execute.Result
 import org.specs2.mutable.Specification
 
 import scala.util.Failure
@@ -69,20 +69,20 @@ class ParserSpec extends Specification {
     }
   }
 
-  def checkPages(pagesOpt: Option[Seq[Page]]): MatchResult[Any] = {
+  def checkPages(pagesOpt: Option[Seq[Page]]): Result = {
     pagesOpt
       .map { pages =>
-        pages must have size 1
+        pages must haveSize(1)
         checkPage(pages(0))
       }
       .getOrElse(pagesOpt must beSome)
   }
 
-  def checkPageOpt(pageOpt: Option[Page]): MatchResult[Any] = {
+  def checkPageOpt(pageOpt: Option[Page]): Result = {
     pageOpt.map(checkPage).getOrElse(pageOpt must beSome)
   }
 
-  def checkPage(page: Page): MatchResult[Any] = {
+  def checkPage(page: Page): Result = {
     page.id === Some(123)
     page.ns === Some(4)
     page.title === "PageTitle"
@@ -183,7 +183,7 @@ class ParserSpec extends Specification {
       val result = parser.parse(json)
 
       result.isFailure === true
-      val mw = result match { case Failure(mw: MwException) => mw }
+      val mw = (result: @unchecked) match { case Failure(mw: MwException) => mw }
       mw.code === "multisource"
       mw.info === "Cannot use 'pageids' at the same time as 'titles'"
     }

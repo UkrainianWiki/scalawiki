@@ -34,7 +34,7 @@ trait QueryLibrary {
 
   /** @param withMediaType also request each file's MediaWiki media type */
   def imagesQuery(
-      queryParam: QueryParam[_],
+      queryParam: QueryParam[?],
       withUrl: Boolean = false,
       withMetadata: Boolean = false,
       rvSlots: Option[String] = None,
@@ -60,9 +60,9 @@ trait QueryLibrary {
                 rvprop.User,
                 rvprop.UserId
               )
-            ) ++ rvSlots.map(s => RvSlots(s)).toSeq: _*
+            ) ++ rvSlots.map(s => RvSlots(s)).toSeq*
           ),
-          ImageInfo(IiProp(iiProps: _*))
+          ImageInfo(IiProp(iiProps*))
         ),
         queryParam
       )
@@ -108,9 +108,9 @@ trait QueryLibrary {
       UcUser(Seq(username)),
       UcLimit(limit),
       UcDir(dir)
-    ) ++ range.start.map(UcStart) ++ range.end.map(UcEnd)
+    ) ++ range.start.map(UcStart.apply) ++ range.end.map(UcEnd.apply)
 
-    Action(Query(ListParam(UserContribs(ucParams: _*))))
+    Action(Query(ListParam(UserContribs(ucParams*))))
   }
 
   def userCreatedPages(user: String, range: TimeRange)(implicit
@@ -189,14 +189,14 @@ trait QueryLibrary {
       EiLimit("max")
     ) ++ (if (ns.nonEmpty) Seq(EiNamespace(ns.toSeq)) else Seq.empty)
 
-    Generator(EmbeddedIn(params: _*))
+    Generator(EmbeddedIn(params*))
   }
 
   def categoryMembersGenerator(category: String, ns: Set[Int] = Set.empty) =
     Generator(
       CategoryMembers(
         (Seq(CmTitle("Category:" + category))
-          ++ (if (ns.nonEmpty) Seq(CmNamespace(ns.toSeq)) else Seq.empty)): _*
+          ++ (if (ns.nonEmpty) Seq(CmNamespace(ns.toSeq)) else Seq.empty))*
       )
     )
 

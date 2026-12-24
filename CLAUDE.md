@@ -8,7 +8,7 @@ scalawiki is a Scala MediaWiki API client, built for batch/parallel data fetchin
 
 ## Build system
 
-SBT multi-module project, Scala 2.13 only, Java 21 baseline: compiles with `-release:21` (scalac) / `--release 21` (javac), so it emits class file version 65 and may use the Java 21 API; requires Java 21+ to build and run (`build.sbt`'s `initialize` asserts it). CI tests JDK 21.
+SBT multi-module project, Scala 3 (3.9.0) only, Java 21 baseline: compiles with `-release:21` (scalac) / `--release 21` (javac), so it emits class file version 65 and may use the Java 21 API; requires Java 21+ to build and run (`build.sbt`'s `initialize` asserts it). CI tests JDK 21.
 
 Modules (`build.sbt`):
 - `scalawiki-core` — MediaWiki API client: `MwBot` (the bot/client), DSL for building API queries (`dto/cmd`), JSON parsing (`json`), HTTP layer over Pekko HTTP (`http`), wikitext parsing (`wikitext`), page/query abstractions (`query`).
@@ -22,25 +22,24 @@ Modules (`build.sbt`):
 
 ```
 sbt compile              # compile all modules
-sbt +test                # run all tests, cross-Scala-version (CI does this: sbt -v +test)
-sbt test                 # run all tests against the default Scala version
+sbt test                 # run all tests (CI does this: sbt -v test)
 sbt scalawiki-wlx/test   # run tests for one module
 sbt "scalawiki-wlx/testOnly org.scalawiki.wlx.MonumentDbSpec"   # run a single spec
 sbt assembly             # build fat jars (scalawiki-wlx's assembly main class is org.scalawiki.wlx.stat.Statistics)
-sbt scalawiki-wlx/assembly   # just the stats fat jar -> scalawiki-wlx/target/scala-2.13/scalawiki-wlx-<ver>.jar
+sbt scalawiki-wlx/assembly   # just the stats fat jar -> scalawiki-wlx/target/scala-3.9.0/scalawiki-wlx-<ver>.jar
 ```
 
 To run the WLM/WLE stats engine **without sbt** (JDK 21+ only), build the fat jar
 once and use the `run-stats.sh` / `run-stats.cmd` (Windows) / `run-stats.ps1`
 wrappers at the repo root — see `RUNNING.md`.
 
-Tests use specs2 (`org.specs2.mutable.Specification`), not ScalaTest. `Test / fork := true` is set globally, and `assembly / test := {}` skips tests during assembly builds.
+Tests use specs2 5 (`org.specs2.mutable.Specification`), not ScalaTest. `Test / fork := true` is set globally, and `assembly / test := {}` skips tests during assembly builds.
 
 Tests never use a wiki account and stay off the live wikis by default:
 - The forked test JVM gets `-Dscalawiki.anonymous=true`, so `LoginInfo.fromEnv` ignores `SCALAWIKI_LOGIN` / `SCALAWIKI_PASSWORD` (only `sbt -Dscalawiki.allowTestLogin=true` lifts that; no CI job does).
 - Specs that read live wikis at volume (`WlmUaListsSpec`: every WLM-UA 2019 monument list from uk.wikipedia) are skipped unless sbt runs with `-Dscalawiki.live=true`, e.g. `sbt -Dscalawiki.live=true "scalawiki-wlx/testOnly org.scalawiki.wlx.WlmUaListsSpec"`. A new live spec must do the same (`skipAllUnless(sys.props.get("scalawiki.live").contains("true"))`, with the bot and its data `lazy`).
 
-CI (`.github/workflows/ci.yml`) runs `sbt -v +test` on JDK 21 (a one-entry matrix), with actions pinned by commit SHA.
+CI (`.github/workflows/ci.yml`) runs `sbt -v test` on JDK 21 (a one-entry matrix), with actions pinned by commit SHA.
 
 Line endings: `.gitattributes` stores and checks out every text file with LF (`* text=auto eol=lf`), since specs compare multi-line string literals with LF output. A Windows checkout made before it (CRLF files, so `RatingListFillerSpec` / `AuthorsContributedSpec` fail) needs a re-checkout: with a clean tree, `git rm -r --cached -q . && git reset --hard`.
 

@@ -88,7 +88,7 @@ object Page {
       title: String,
       texts: Seq[String]
   ) =
-    new Page(Some(id), ns, title, Revision.many(texts: _*))
+    new Page(Some(id), ns, title, Revision.many(texts*))
 
   def withRevisions(
       id: Long,

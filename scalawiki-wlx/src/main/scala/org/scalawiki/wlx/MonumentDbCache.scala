@@ -13,16 +13,16 @@ import java.time.ZonedDateTime
   * (`csv-cache/<campaign>-monuments.csv`).
   *
   * Fetching and parsing every monument list page from the wiki is the long pole
-  * of a stats run. Each row here is one [[Monument]] plus the source page it came
-  * from and that page's revision id / timestamp when it was cached, so a later
+  * of a stats run. Each row here is one [[org.scalawiki.wlx.dto.Monument]] plus the source page
+  * it came from and that page's revision id / timestamp when it was cached, so a later
   * run can diff a cheap id+revision sweep against the file and re-fetch only the
   * pages that changed. Mirrors [[ImageCsvExporter]] / [[ImageCsvImporter]] for
   * images.
   */
 object MonumentDbCache {
 
-  /** Provenance first, then the [[Monument]] fields. `other_params` holds the
-    * open-ended `otherParams` map as a JSON object; `list_config` is not stored
+  /** Provenance first, then the [[org.scalawiki.wlx.dto.Monument]] fields. `other_params` holds
+    * the open-ended `otherParams` map as a JSON object; `list_config` is not stored
     * (re-attached from the contest config on read). */
   val columns: Seq[String] = Seq(
     "source_page", "page_revid", "page_ts",
@@ -42,7 +42,7 @@ object MonumentDbCache {
   private def monumentToRow(page: MonumentListPage, m: Monument): Seq[String] = {
     val otherParams =
       if (m.otherParams.isEmpty) ""
-      else Json.stringify(JsObject(m.otherParams.view.mapValues(JsString).toSeq))
+      else Json.stringify(JsObject(m.otherParams.view.mapValues(JsString.apply).toSeq))
     val byName: Map[String, String] = Map(
       "source_page"  -> page.title,
       "page_revid"   -> page.revId.map(_.toString).getOrElse(""),
@@ -123,8 +123,8 @@ object MonumentDbCache {
     }
   }
 
-  /** Read the cache back as one [[MonumentListPage]] per source page (order of
-    * first appearance preserved). Returns `Nil` if the file is absent. */
+  /** Read the cache back as one [[org.scalawiki.wlx.query.MonumentQuery.MonumentListPage]] per
+    * source page (order of first appearance preserved). Returns `Nil` if the file is absent. */
   def read(path: String, listConfig: ListConfig): Seq[MonumentListPage] = {
     val file = new File(path)
     if (!file.exists()) return Nil

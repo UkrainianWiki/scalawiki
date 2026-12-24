@@ -84,7 +84,7 @@ object ArticleStatBot {
   def contestStat(event: ArticlesEvent) = {
     val cacheName = event.id.getOrElse(event.name)
     val mwBot = new CachedBot(Site.ukWiki, cacheName, true)
-    val bot = new ArticleStatBot()(mwBot)
+    val bot = new ArticleStatBot()(using mwBot)
 
     bot.stat(event)
   }

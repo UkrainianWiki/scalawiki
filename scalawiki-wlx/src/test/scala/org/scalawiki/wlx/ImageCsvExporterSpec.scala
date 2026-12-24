@@ -189,7 +189,7 @@ class ImageCsvExporterSpec extends Specification {
       val dir = Files.createTempDirectory("image-csv-empty")
       val imageDb = new ImageDB(prevContest, Seq.empty, None)
       ImageCsvExporter.`export`(imageDb, "WLM-UA", isCurrent = false, outputDir = dir.toString)
-      val files = Option(dir.toFile.listFiles()).getOrElse(Array.empty)
+      val files = Option(dir.toFile.listFiles()).getOrElse(Array.empty[java.io.File])
       files must beEmpty
     }
   }

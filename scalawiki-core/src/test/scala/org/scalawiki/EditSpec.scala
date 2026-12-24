@@ -43,7 +43,7 @@ class EditSpec extends Specification with MockBotSpec {
 
       val result =
         bot.page("pageTitle").edit("pageText", Some("editsummary")).await
-      result === "Success"
+      result must beEqualTo("Success")
     }
 
     "edit retry error once" in {
@@ -88,7 +88,7 @@ class EditSpec extends Specification with MockBotSpec {
 
       val result =
         bot.page("pageTitle").edit("pageText", Some("editsummary")).await
-      result === "Success"
+      result must beEqualTo("Success")
     }
 
     "refresh an expired CSRF token and retry on badtoken" in {
@@ -133,7 +133,7 @@ class EditSpec extends Specification with MockBotSpec {
 
       val result =
         bot.page("pageTitle").edit("pageText", Some("editsummary")).await
-      result === "Success"
+      result must beEqualTo("Success")
     }
   }
 

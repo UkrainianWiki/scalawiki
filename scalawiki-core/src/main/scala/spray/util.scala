@@ -3,6 +3,7 @@ package spray
 import spray.util.pimps.PimpedFuture
 
 import scala.concurrent.Future
+import scala.language.implicitConversions
 
 package object util {
 

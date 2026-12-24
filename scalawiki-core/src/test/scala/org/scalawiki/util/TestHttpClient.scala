@@ -3,8 +3,7 @@ package org.scalawiki.util
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.http.scaladsl.model._
 import org.scalawiki.http.HttpClient
-import org.specs2.control.NoLanguageFeatures
-import org.specs2.matcher.Matchers
+import org.specs2.matcher.MustMatchers
 
 import java.nio.charset.StandardCharsets
 import scala.collection.mutable
@@ -14,13 +13,12 @@ import scala.concurrent.{Future, Promise}
 import scala.language.postfixOps
 
 class TestHttpClient(val host: String, commandsParam: Seq[HttpStub])
-    extends Matchers
-    with HttpClient
-    with NoLanguageFeatures {
+    extends MustMatchers
+    with HttpClient {
 
   implicit val sys: ActorSystem = ActorSystem()
 
-  private val commands = mutable.Queue(commandsParam: _*)
+  private val commands = mutable.Queue(commandsParam*)
 
   override def getResponse(url: String): Future[HttpResponse] =
     getResponse(Uri(url))

@@ -21,7 +21,7 @@ ThisBuild / Test / javaOptions ++= Seq(
 // Versions come from git tags (sbt-dynver): a commit tagged 0.7.0 builds as 0.7.0; any other
 // commit, or a dirty tree, as a -SNAPSHOT (e.g. 0.7.0-3-1a2b3c4d-SNAPSHOT). Tags are plain
 // numbers, like the existing 0.6.x ones. Local development with wlxjury overrides it:
-//   sbt 'set ThisBuild / version := "0.7.0-SNAPSHOT"' publishLocal
+//   sbt 'set ThisBuild / version := "0.8.0-SNAPSHOT"' publishLocal
 ThisBuild / dynverVTagPrefix := false
 ThisBuild / dynverSeparator := "-"
 ThisBuild / dynverSonatypeSnapshots := true
@@ -44,10 +44,9 @@ ThisBuild / scmInfo := Some(
 
 lazy val commonSettings = Seq(
   organization := "org.scalawiki",
-  crossScalaVersions := Seq(Scala213V),
-  scalaVersion := crossScalaVersions.value.last,
+  scalaVersion := Scala3V,
   // Java 21 baseline: bytecode (class file 65) and JDK API both limited to 21.
-  scalacOptions := Seq("-release:21"),
+  scalacOptions := Seq("-release:21", "-feature"),
   javacOptions ++= Seq("--release", "21"),
 //  conflictManager := ConflictManager.strict,
   licenses += ("Apache-2.0", url("http://opensource.org/licenses/Apache-2.0")),

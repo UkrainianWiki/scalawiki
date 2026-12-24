@@ -198,7 +198,7 @@ class AuthorsContributedSpec extends Specification {
         "  #перенаправлення[[:User talk:%s#top]]").map { redirect =>
         val bot = new UsersBot(renamed = Map("Bobby" -> "Bob"), redirect = redirect)
         Await.result(AuthorsStat.accounts(bot, Seq("Bobby")), 5.seconds)
-      } must contain(be_===(Map("Bobby" -> "Bob"))).forall
+      } must contain(be_==(Map("Bobby" -> "Bob"))).forall
     }
 
     "count an author renamed since once, under their account" in {
@@ -233,7 +233,7 @@ class AuthorsContributedSpec extends Specification {
 
       (renamed.currentYearImageDb eq renamed.dbsByYear.last) must beTrue
       Seq(renamed.currentYearImageDb, renamed.totalImageDb).map(_.authors) must contain(
-        be_===(Set("Bob", "remote.author", ""))).forall
+        be_==(Set("Bob", "remote.author", ""))).forall
       AuthorsStat.authorsList(AuthorsStat.authorsByRegion(renamed.totalImageDb).flatMap(_._2), renamed.accounts.get) ===
         """# {{#target:User_talk:Bob|}}
           |# remote.author""".stripMargin
@@ -247,13 +247,13 @@ class AuthorsContributedSpec extends Specification {
       val first = new UsersBot(renamed)
       Await.result(AuthorsStat.accounts(first, authors, Some(cache)), 5.seconds) ===
         Map("Zed" -> "Zed", "Remote.author" -> "Remote.author", "Bobby" -> "Bob")
-      Files.readAllLines(cache).asScala === Seq("Bobby\tBob", "Remote.author", "Zed")
+      Files.readAllLines(cache).asScala.toSeq === Seq("Bobby\tBob", "Remote.author", "Zed")
 
       val second = new UsersBot(renamed)
       Await.result(AuthorsStat.accounts(second, authors :+ "Newcomer", Some(cache)), 5.seconds) ===
         Map("Zed" -> "Zed", "Remote.author" -> "Remote.author", "Bobby" -> "Bob", "Newcomer" -> "Newcomer")
-      second.requested.flatten.toSet === Set("Missing one", "Newcomer")
-      Files.readAllLines(cache).asScala === Seq("Bobby\tBob", "Newcomer", "Remote.author", "Zed")
+      second.requested.flatten[String].toSet === Set("Missing one", "Newcomer")
+      Files.readAllLines(cache).asScala.toSeq === Seq("Bobby\tBob", "Newcomer", "Remote.author", "Zed")
     }
 
     "not count a file with no author as an author" in {

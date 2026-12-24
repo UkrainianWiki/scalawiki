@@ -112,11 +112,11 @@ object SpecialNomination {
     def all: Seq[Monument] = fromMonumentDb ++ fromLists
   }
 
-  /** The nominations running in `year` that have an [[idPrefix]], by it. */
+  /** The nominations running in `year` that have an [[SpecialNomination.idPrefix]], by it. */
   def byIdPrefix(nominations: Seq[SpecialNomination], year: Int): Map[String, SpecialNomination] =
     byIdPrefix(nominations.filter(_.inYear(year)))
 
-  /** The nominations that have an [[idPrefix]], by it, whatever their years: a
+  /** The nominations that have an [[SpecialNomination.idPrefix]], by it, whatever their years: a
     * prefix belongs to its lists, which files of other years may still cite.
     * Of nominations sharing a prefix, the one of the latest year. */
   def byIdPrefix(nominations: Seq[SpecialNomination]): Map[String, SpecialNomination] =

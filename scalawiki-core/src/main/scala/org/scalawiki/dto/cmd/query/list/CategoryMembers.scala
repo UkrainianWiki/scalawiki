@@ -21,14 +21,14 @@ case class CategoryMembers(override val params: CmParam[Any]*)
   ) = {
     this(
       Seq(
-        title.map(CmTitle).toSeq,
-        pageId.map(CmPageId).toSeq,
-        limit.map(CmLimit).toSeq
+        title.map(CmTitle.apply).toSeq,
+        pageId.map(CmPageId.apply).toSeq,
+        limit.map(CmLimit.apply).toSeq
       ).flatten ++
         (if (namespaces.nonEmpty)
            Seq(CmNamespace(namespaces.toSeq))
          else Seq.empty)
-        ++ params: _*
+        ++ params*
     )
   }
 }

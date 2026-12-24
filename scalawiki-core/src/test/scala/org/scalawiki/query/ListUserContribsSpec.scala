@@ -48,7 +48,7 @@ class ListUserContribsSpec extends Specification with MockBotSpec {
         HttpStub(query, response1)
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val action =
         Action(
@@ -61,7 +61,7 @@ class ListUserContribsSpec extends Specification with MockBotSpec {
 
       val result = bot.run(action).await
 
-      result must have size 1
+      result must haveSize(1)
       val user = User(4587601, "Catrope")
 
       val rev = new Revision(

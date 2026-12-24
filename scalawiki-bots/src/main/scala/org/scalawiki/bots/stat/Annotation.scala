@@ -54,7 +54,7 @@ class Annotation(val page: Page) {
 
   def splitByWords(content: Option[String]): util.List[String] = {
     val array = content.fold(Array[String]())(_.split("[^\\pL_\\pN]+"))
-    util.Arrays.asList(array: _*)
+    util.Arrays.asList(array*)
   }
 
 }

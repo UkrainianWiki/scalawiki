@@ -19,7 +19,7 @@ case class EntryImage(
     size: Option[Long] = None,
     uploaded: Option[Boolean] = None
 ) {
-  def diff(other: EntryImage, prefix: String = ""): Seq[Diff[_]] = {
+  def diff(other: EntryImage, prefix: String = ""): Seq[Diff[?]] = {
     (if (filePath != other.filePath)
        Seq(Diff(prefix + "filePath", filePath, other.filePath))
      else Nil) ++
@@ -155,7 +155,7 @@ case class Entry(
     toConfig.root().render(renderOptions)
   }
 
-  def diff(other: Entry): Seq[Diff[_]] = {
+  def diff(other: Entry): Seq[Diff[?]] = {
     (if (dir != other.dir)
        Seq(Diff("dir", dir, other.dir))
      else Nil) ++

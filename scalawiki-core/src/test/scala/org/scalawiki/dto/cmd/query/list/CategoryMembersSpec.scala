@@ -12,7 +12,7 @@ class CategoryMembersSpec extends Specification {
   )
 
   def categoryMembers(args: CmParam[Any]*): Map[String, String] = {
-    Action(Query(ListParam(CategoryMembers(args: _*)))).pairs.toMap
+    Action(Query(ListParam(CategoryMembers(args*)))).pairs.toMap
   }
 
   "get Map" should {

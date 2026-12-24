@@ -49,7 +49,7 @@ class PropImageInfoSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val future = bot
         .page("Category:SomeCategory")
@@ -63,7 +63,7 @@ class PropImageInfoSpec extends Specification with MockBotSpec {
 
       val result = future.await
 
-      result must have size 2
+      result must haveSize(2)
 
       result(0) === page1
       result(1) === page2
@@ -99,7 +99,7 @@ class PropImageInfoSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val future = bot
         .page("Commons:SomePage")
@@ -113,7 +113,7 @@ class PropImageInfoSpec extends Specification with MockBotSpec {
 
       val result = future.await
 
-      result must have size 2
+      result must haveSize(2)
 
       result(0) === page1
       result(1) === page2
@@ -136,7 +136,7 @@ class PropImageInfoSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val future = bot.run(
         Action(
@@ -145,10 +145,10 @@ class PropImageInfoSpec extends Specification with MockBotSpec {
       )
       val result = future.await
 
-      result must have size 1
+      result must haveSize(1)
       val page = result.head
 
-      page.images must have size 1
+      page.images must haveSize(1)
       val image = page.images.head
 
       image.metadata.isDefined === true

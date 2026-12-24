@@ -25,7 +25,7 @@ class Parser(val action: Action) {
         throw mwException(jsonObj)
       }
 
-      val queryArg = lists.headOption.orElse[EnumArg[_]](meta.headOption)
+      val queryArg = lists.headOption.orElse[EnumArg[?]](meta.headOption)
       val queryChild = queryArg.fold("pages")(arg => arg.name)
 
       continue = getContinue(json)
@@ -59,15 +59,15 @@ class Parser(val action: Action) {
   }
 
   private def mwException(jsonObj: JsObject): MwException = {
-    jsonObj.validate(MwReads.errorReads).get
+    jsonObj.validate(using MwReads.errorReads).get
   }
 
   def parsePage(pageJson: JsObject): Option[Page] = {
     // TODO handle errors
-    pageJson.validate(Parser.pageReads).fold(_ => Option.empty[Page], page => Some(page)).map {
+    pageJson.validate(using Parser.pageReads).fold(_ => Option.empty[Page], page => Some(page)).map {
       page =>
         val revisions = page.id.fold(Seq.empty[Revision]) { pageId =>
-          pageJson.validate(Parser.revisionsReads(pageId)).getOrElse(Seq.empty)
+          pageJson.validate(using Parser.revisionsReads(pageId)).getOrElse(Seq.empty)
         }
 
         val images = getImages(pageJson, page)
@@ -89,14 +89,14 @@ class Parser(val action: Action) {
 
   private def getImages(pageJson: JsObject, page: Page): Seq[Image] = {
     pageJson
-      .validate {
+      .validate(using
         if (pageJson.value.contains("imageinfo")) {
           Parser.imageInfoReads(page.id, Some(page.title))
         } else {
           //      if (pageJson.value.contains("images")) {
           Parser.imageReads()
         }
-      }
+      )
       .getOrElse(Seq.empty)
   }
 
@@ -126,7 +126,7 @@ class Parser(val action: Action) {
     val emailable =
       if (props.contains("emailable")) Some(userJson.keys.contains("emailable"))
       else None
-    val jsResult = mappedJson.validate(Parser.userReads)
+    val jsResult = mappedJson.validate(using Parser.userReads)
     val user = jsResult.get.copy(blocked = blocked, emailable = emailable)
     new Page(
       id = None,
@@ -137,7 +137,7 @@ class Parser(val action: Action) {
   }
 
   private def parseUserContrib(userJson: JsObject): Page = {
-    val userContribs = userJson.validate(Parser.userContribReads).get
+    val userContribs = userJson.validate(using Parser.userContribReads).get
     userContribs.toPage
   }
 
@@ -146,10 +146,12 @@ class Parser(val action: Action) {
       .asOpt[JsObject]
       .map(
         _.value.view
-          .mapValues[String] {
-            case JsNumber(n) => n.toString()
-            case JsString(s) => s
-          }
+          .mapValues[String](v =>
+            (v: @unchecked) match {
+              case JsNumber(n) => n.toString()
+              case JsString(s) => s
+            }
+          )
           .toMap
       )
       .getOrElse(Map.empty[String, String])
@@ -189,12 +191,12 @@ class Parser(val action: Action) {
       .getOrElse(Nil)
 
   private def getCategoryInfo(pageJson: JsObject): Option[CategoryInfo] =
-    pageJson.validate(Parser.categoryInfoReads()).getOrElse(None)
+    pageJson.validate(using Parser.categoryInfoReads()).getOrElse(None)
 
   private def parseGlobalUserInfo(json: JsObject) = {
     if (!json.value.contains("missing")) {
 
-      val gui = json.validate(Parser.globalUserInfoReads).get
+      val gui = json.validate(using Parser.globalUserInfoReads).get
 
       val user = new User(
         id = Some(gui.id),

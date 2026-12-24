@@ -37,7 +37,7 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }
 
 $repo = $PSScriptRoot
-$jarDir = Join-Path $repo 'scalawiki-wlx\target\scala-2.13'
+$jarDir = Join-Path $repo 'scalawiki-wlx\target\scala-3.9.0'
 
 function Find-Jar {
   Get-ChildItem -Path $jarDir -Filter 'scalawiki-wlx-*.jar' -ErrorAction SilentlyContinue |

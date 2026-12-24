@@ -88,7 +88,7 @@ class PropLinksSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val action = Action(
         Query(
@@ -101,7 +101,7 @@ class PropLinksSpec extends Specification with MockBotSpec {
 
       val result = bot.run(action).await
 
-      result must have size 1
+      result must haveSize(1)
       val p1 = result.head
       p1.id === Some(48896716)
       p1.title === "Reactive Streams"

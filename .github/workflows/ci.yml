@@ -32,4 +32,4 @@ jobs:
       # to any job; the build makes tests ignore them anyway (scalawiki.anonymous).
       # Live-wiki specs stay skipped: no -Dscalawiki.live=true here.
       - name: Build and Test
-        run: sbt -v +test
+        run: sbt -v test

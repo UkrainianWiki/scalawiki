@@ -5,6 +5,6 @@ import scala.io.{Codec, Source}
 object TestUtils {
   def resourceAsString(resource: String): String = {
     val is = getClass.getResourceAsStream(resource)
-    Source.fromInputStream(is)(Codec.UTF8).mkString
+    Source.fromInputStream(is)(using Codec.UTF8).mkString
   }
 }

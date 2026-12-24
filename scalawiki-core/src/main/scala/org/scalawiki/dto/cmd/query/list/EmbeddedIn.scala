@@ -23,11 +23,11 @@ case class EmbeddedIn(override val params: EiParam[Any]*)
   ) = {
     this(
       Seq(
-        title.map(EiTitle).toSeq,
-        pageId.map(EiPageId).toSeq,
+        title.map(EiTitle.apply).toSeq,
+        pageId.map(EiPageId.apply).toSeq,
         Seq(EiNamespace(namespaces.toSeq)),
-        limit.map(EiLimit).toSeq
-      ).flatten ++ params: _*
+        limit.map(EiLimit.apply).toSeq
+      ).flatten ++ params*
     )
   }
 

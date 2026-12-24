@@ -38,7 +38,7 @@ class HttpClientPekko(val system: ActorSystem = MwBot.system)
   import system.dispatcher
 
   def decodeResponse(response: HttpResponse): HttpResponse = {
-    val decoder = response.encoding match {
+    val decoder = (response.encoding: @unchecked) match {
       case HttpEncodings.gzip =>
         Gzip
       case HttpEncodings.deflate =>
@@ -56,7 +56,7 @@ class HttpClientPekko(val system: ActorSystem = MwBot.system)
   override implicit val timeout: Duration = 15.minutes
 
   val cookieJar = new CookieJar(DefaultEffectiveTldList)
-  val cookied = CookieHandling.withCookies(Some(cookieJar), Some(cookieJar)) _
+  val cookied = CookieHandling.withCookies(Some(cookieJar), Some(cookieJar))
 
   def submit: HttpRequest => Future[HttpResponse] = {
     implicit val timeout: Timeout = 5.minutes
@@ -107,7 +107,7 @@ class HttpClientPekko(val system: ActorSystem = MwBot.system)
     val bodyParts = params.map { case (key, value) =>
       BodyPart(key, HttpEntity(value))
     }.toList
-    submit(Post(url, Multipart.FormData(bodyParts: _*)))
+    submit(Post(url, Multipart.FormData(bodyParts*)))
   }
 
   override def postFile(
@@ -122,7 +122,7 @@ class HttpClientPekko(val system: ActorSystem = MwBot.system)
     } ++ Seq(
       BodyPart.fromPath(fileParam, MediaTypes.`image/jpeg`, Paths.get(filename))
     )
-    submit(Post(Uri(url), Multipart.FormData(bodyParts.toList: _*)))
+    submit(Post(Uri(url), Multipart.FormData(bodyParts.toList*)))
   }
 
   def getBody(response: HttpResponse): Future[String] =

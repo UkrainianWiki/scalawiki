@@ -47,11 +47,11 @@ class MetaGlobalUserInfoSpec extends Specification with MockBotSpec {
       val missingUser =
         """{"batchcomplete":"","query":{"globaluserinfo":{"missing":"","unattached":[]}}}"""
 
-      val bot = getBot(commands(missingUser): _*)
+      val bot = getBot(commands(missingUser)*)
 
       val result = bot.run(action).await.toSeq
 
-      result must have size 1
+      result must haveSize(1)
       val users = result.flatMap(_.lastRevisionUser.map(_.asInstanceOf[User]))
       users must beEmpty
     }
@@ -60,12 +60,12 @@ class MetaGlobalUserInfoSpec extends Specification with MockBotSpec {
       val response =
         resourceAsString("/org/scalawiki/query/globaluserinfo.json")
 
-      val bot = getBot(commands(response): _*)
+      val bot = getBot(commands(response)*)
 
       val result = bot.run(action).await.toSeq
-      result must have size 1
+      result must haveSize(1)
       val users = result.flatMap(_.lastRevisionUser.map(_.asInstanceOf[User]))
-      users must have size 1
+      users must haveSize(1)
 
       val user = users.head
       user.name === Some("ExampleUser")
@@ -75,7 +75,7 @@ class MetaGlobalUserInfoSpec extends Specification with MockBotSpec {
 
       val accounts = user.sulAccounts
 
-      accounts must have size 4
+      accounts must haveSize(4)
 
       accounts.map(a => (a.wiki, a.url, a.editCount)) === Seq(
         ("enwiki", "https://en.wikipedia.org", 10),

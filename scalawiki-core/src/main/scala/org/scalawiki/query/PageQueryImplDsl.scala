@@ -47,12 +47,12 @@ class PageQueryImplDsl(
     // DslQuery at the number of pages asked for, so it cannot page backwards
     // through the whole history with content even if a continuation appears.
     val revisionParams: Seq[RvParam] =
-      RvProp(RvPropArgs.byNames(props.toSeq): _*) +: limit.map(RvLimit(_)).toSeq
+      RvProp(RvPropArgs.byNames(props.toSeq)*) +: limit.map(RvLimit(_)).toSeq
 
     val action = Action(
       Query(
         pages,
-        Prop(Info(), Revisions(revisionParams: _*))
+        Prop(Info(), Revisions(revisionParams*))
       )
     )
 
@@ -80,14 +80,14 @@ class PageQueryImplDsl(
     val queryParams = pagesParam(pageId, title, generatorArg) ++ Seq(
       Prop(
         Info(),
-        Revisions(RvProp(RvPropArgs.byNames(props.toSeq): _*))
+        Revisions(RvProp(RvPropArgs.byNames(props.toSeq)*))
       ),
       Generator(
         ListArgs.toDsl(generator, title, pageId, namespaces, Some(limit)).get
       )
     )
 
-    val action = Action(Query(queryParams: _*))
+    val action = Action(Query(queryParams*))
     bot.run(action, context)
   }
 
@@ -110,13 +110,13 @@ class PageQueryImplDsl(
     val queryParams = pagesParam(pageId, title, generatorArg) ++ Seq(
       Prop(
         ImageInfo(
-          IiProp(IiPropArgs.byNames(props.toSeq): _*)
+          IiProp(IiPropArgs.byNames(props.toSeq)*)
         )
       ),
       Generator(generatorArg.get)
     )
 
-    val action = Action(Query(queryParams: _*))
+    val action = Action(Query(queryParams*))
     bot.run(action, context)
   }
 
@@ -163,7 +163,7 @@ class PageQueryImplDsl(
         baseRevId.map(BaseRevId(_)).toSeq ++
         startTimestamp.map(StartTimestamp(_)).toSeq
 
-    val action = Action(Edit(Seq[EditParam[Any]](page, Text(text)) ++ conflictParams: _*))
+    val action = Action(Edit(Seq[EditParam[Any]](page, Text(text)) ++ conflictParams*))
 
     val baseParams = action.pairs.toMap ++
       Map(
@@ -212,7 +212,7 @@ class PageQueryImplDsl(
       case e: MwException => e.conflict
       case _              => false
     }
-    val policy = retry.FailFast(retry.Backoff()(odelay.Timer.default))(isConflict)
+    val policy = retry.FailFast(retry.Backoff()(using odelay.Timer.default))(isConflict)
     // Many callers (contest report generators) fire edits and discard the
     // future. Route it through WriteWatcher so, when the CLI has enabled it,
     // the edits are throttled to a safe concurrency, failures are logged
@@ -252,7 +252,7 @@ class PageQueryImplDsl(
           bot.log.info(s"Dry run: not uploading $filename to ${bot.host} as $page")
           "Success"
         }
-      )(scala.concurrent.ExecutionContext.Implicits.global)
+      )(using scala.concurrent.ExecutionContext.Implicits.global)
     }
     val token = bot.token
     val fileContents = Files.readAllBytes(Paths.get(filename))
@@ -272,7 +272,7 @@ class PageQueryImplDsl(
 
     WriteWatcher.submit(s"upload ${bot.host} / $page")(() =>
       bot.postFile(uploadResponseReads, params, "file", filename)
-    )(scala.concurrent.ExecutionContext.Implicits.global)
+    )(using scala.concurrent.ExecutionContext.Implicits.global)
   }
 
   override def whatTranscludesHere(
@@ -318,14 +318,14 @@ class PageQueryImplDsl(
       CmLimit("max"),
       CmNamespace(namespaces.toSeq)
     ) ++ (if (cmTypes.nonEmpty)
-            Seq(CmType(cmTypes.toSeq: _*))
+            Seq(CmType(cmTypes.toSeq*))
           else
             Seq.empty)
 
     val action = Action(
       Query(
         ListParam(
-          CategoryMembers(cmParams: _*)
+          CategoryMembers(cmParams*)
         )
       )
     )

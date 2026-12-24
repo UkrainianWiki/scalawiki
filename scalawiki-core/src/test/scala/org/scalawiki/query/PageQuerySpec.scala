@@ -49,7 +49,7 @@ class PageQuerySpec extends Specification {
         .revisions(Set.empty[Int], Set("ids", "content", "user", "comment"))
         .map(_.toSeq)
       val result = future.await
-      result must have size 2
+      result must haveSize(2)
       result(0) === Page(
         Some(569559),
         Some(1),
@@ -108,7 +108,7 @@ class PageQuerySpec extends Specification {
       .pagesByTitle(Set("Absent"))
       .revisions(Set.empty[Int], Set("ids", "content", "user", "comment"))
     val result = future.await
-    result must have size 1
+    result must haveSize(1)
     result.head === Page(None, Some(0), "Absent", missing = true)
   }
 
@@ -120,7 +120,7 @@ class PageQuerySpec extends Specification {
       getBot(HttpStub((action.pairs ++ Seq("continue" -> "")).toMap, response))
 
     val result = bot.run(action).await
-    result must have size 1
+    result must haveSize(1)
     result.head === Page(
       None,
       None,

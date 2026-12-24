@@ -9,7 +9,7 @@ class UserGroup(val name: String, val users: Set[User]) {
   override def toString = {
     val list =
       if (users.nonEmpty)
-        s": ${SortedSet(users.map(_.login).toSeq: _*).mkString(", ")}"
+        s": ${SortedSet(users.map(_.login).toSeq*).mkString(", ")}"
       else ""
     s"${name.trim} — ${users.size}$list"
   }

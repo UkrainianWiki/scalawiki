@@ -2,13 +2,14 @@ package org.scalawiki
 
 import org.scalawiki.dto.Site
 import org.specs2.mutable.Specification
-import org.specs2.specification.BeforeAfterAll
+import org.specs2.specification.BeforeAfterSpec
+import org.specs2.specification.core.Fragments
 
 import scala.language.postfixOps
 import scala.sys.process._
 import scala.util.Properties
 
-trait WithDocker extends BeforeAfterAll {
+trait WithDocker extends BeforeAfterSpec {
 
   val win = Properties.isWin
 
@@ -33,7 +34,11 @@ trait WithDocker extends BeforeAfterAll {
     ) ! ProcessLogger(_ => (), _ => ())
   }
 
-  override def beforeAll(): Unit = {
+  override def beforeSpec: Fragments = Fragments(fragmentFactory.step(beforeAll()))
+
+  override def afterSpec: Fragments = Fragments(fragmentFactory.step(afterAll()))
+
+  def beforeAll(): Unit = {
     if (dockerTestEnabled) {
       s"docker-compose rm -fsv" !
 
@@ -48,7 +53,7 @@ trait WithDocker extends BeforeAfterAll {
     }
   }
 
-  override def afterAll(): Unit = {
+  def afterAll(): Unit = {
     if (dockerTestEnabled) {
       s"docker-compose down" !
     }
@@ -60,7 +65,7 @@ class DockerSpec extends Specification with WithDocker {
     "check mediawiki version" in {
       if (dockerTestEnabled) {
         val bot = MwBot.create(Site.localhost.copy(scriptPath = ""), None)
-        bot.mediaWikiVersion.version.toDouble must be >= 1.31
+        bot.mediaWikiVersion.version.toDouble must beGreaterThanOrEqualTo(1.31)
       } else {
         ok("skip")
       }

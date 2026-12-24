@@ -19,7 +19,7 @@
 set -euo pipefail
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-jar_dir="$repo_dir/scalawiki-wlx/target/scala-2.13"
+jar_dir="$repo_dir/scalawiki-wlx/target/scala-3.9.0"
 
 find_jar() {
   ls -t "$jar_dir"/scalawiki-wlx-*.jar 2>/dev/null \

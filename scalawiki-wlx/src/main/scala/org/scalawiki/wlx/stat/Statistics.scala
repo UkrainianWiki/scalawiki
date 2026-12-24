@@ -49,12 +49,13 @@ case class ContestStat(
     (totalImageDb.images.iterator ++ dbsByYear.iterator.flatMap(_.images)).flatMap(_.author).filterNot(_.isBlank)
       .toSet.toSeq
 
-  /** The images of every author under their current Commons account ([[AuthorsStat.accounts]]), so that every report
+  /** The images of every author under their current Commons account
+    * ([[org.scalawiki.wlx.stat.reports.AuthorsStat.accounts]]), so that every report
     * counts an author renamed since once. Keeps `found` as [[accounts]], each account also mapping to itself, for the
     * author lists that look up the names they hold.
     */
   def withAccounts(found: Map[String, String]): ContestStat = {
-    val accountOf = AuthorsStat.accountOf(found) _
+    val accountOf = AuthorsStat.accountOf(found)
     def renamed(db: ImageDB): ImageDB =
       db.copy(images = db.images.map { image =>
         image.author.map(accountOf).filterNot(image.author.contains).fold(image)(a => image.copy(author = Some(a)))
@@ -91,9 +92,12 @@ case class ContestStat(
 /** Coordinates fetching contest statistics and creating reports/galleries etc.
   *
   * The heavy lifting lives in focused collaborators:
-  *   - [[MonumentDbProvider]] — the monument DB and its CSV cache / revision sync
-  *   - [[ImageDbProvider]] — the per-year and all-time image DBs and their CSV cache
-  *   - [[ReportRunner]] — running reports and waiting for wiki writes to settle
+  *   - [[org.scalawiki.wlx.stat.cache.MonumentDbProvider]] — the monument DB and its CSV cache /
+  *     revision sync
+  *   - [[org.scalawiki.wlx.stat.cache.ImageDbProvider]] — the per-year and all-time image DBs and
+  *     their CSV cache
+  *   - [[org.scalawiki.wlx.stat.reports.ReportRunner]] — running reports and waiting for wiki
+  *     writes to settle
   *
   * @param contest
   *   contest: contest type (WLM/WLE), country, year, etc.
@@ -303,7 +307,7 @@ object Statistics {
       // - image CSV export was requested (needs stats pipeline to populate dbsByYear)
       if (refusal.isEmpty && (cfg.exportCsv.isEmpty || cfg.exportImagesCsv.isDefined)) {
         val cacheName = s"${cfg.campaign}-${contest.year}"
-        val imageQueryWiki = ImageQuery.create(
+        val imageQueryWiki = ImageQuery.create(using
           new CachedBot(Site.ukWiki, cacheName + "-wiki", true)
         )
 

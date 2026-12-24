@@ -59,7 +59,7 @@ class Pereiaslav(conf: Config, fs: FileSystem = FileSystems.getDefault) {
 
   def getImagesDescr(dir: SFile, files: Seq[String]): Seq[String] = {
     docsToHtml(dir)
-    val descFile = list(dir, isHtml)(Order.bySize).headOption.toSeq
+    val descFile = list(dir, isHtml)(using Order.bySize).headOption.toSeq
     descFile.flatMap { file =>
       val content = file.contentAsString
       val lines = HtmlParser.trimmedLines(content)
@@ -79,7 +79,7 @@ class Pereiaslav(conf: Config, fs: FileSystem = FileSystems.getDefault) {
   }
 
   def getArticleText(dir: SFile): Option[String] = {
-    list(dir, isHtml)(Order.bySize).lastOption.map { file =>
+    list(dir, isHtml)(using Order.bySize).lastOption.map { file =>
       HtmlParser.htmlText(file.contentAsString)
     }
   }

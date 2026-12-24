@@ -89,7 +89,7 @@ case class PageReads() extends WikiResponseReads with WikiReads[Page] {
       (__ \ "subjectid").readNullable[Long] ~
       (__ \ "talkid").readNullable[Long] ~
       (__ \ "invalidreason").readNullable[String]
-  )(Page.full _)
+  )(Page.full)
 
   override def reads(json: JsValue): JsResult[Page] = pageRead.reads(json)
 }
@@ -102,7 +102,7 @@ case class UserReads() extends WikiResponseReads with WikiReads[User] {
     (__ \ "userid").readNullable[Long] ~
       (__ \ "name").readNullable[String] ~
       (__ \ "editcount").readNullable[Long] ~
-      (__ \ "registration").readNullable[ZonedDateTime](zonedDateTimeReads) ~
+      (__ \ "registration").readNullable[ZonedDateTime](using zonedDateTimeReads) ~
       (__ \ "blockid").readNullable[Long].map(_.map(_ => true)) ~
       (__ \ "emailable").readNullable[String].map(_.map(_ => true)) ~
       (__ \ "missing").readNullable[String].map(_.isDefined)
@@ -135,8 +135,8 @@ case class RevisionRead(override val pageId: Option[Long])
       (
         (__ \ "userid").readNullable[Long] ~
           (__ \ "user").readNullable[String]
-      )(Contributor.apply _) ~
-      (__ \ "timestamp").readNullable[ZonedDateTime](zonedDateTimeReads) ~
+      )(Contributor.apply) ~
+      (__ \ "timestamp").readNullable[ZonedDateTime](using zonedDateTimeReads) ~
       (__ \ "comment").readNullable[String] ~
       (__ \\ "*").readNullable[String] ~
       (__ \ "size").readNullable[Long] ~
@@ -169,21 +169,21 @@ case class GlobalUserInfoReads()
   implicit val sulAccountReads: Reads[SulAccount] = (
     (__ \ "wiki").read[String] ~
       (__ \ "url").read[String] ~
-      (__ \ "timestamp").read[ZonedDateTime](zonedDateTimeReads) ~
+      (__ \ "timestamp").read[ZonedDateTime](using zonedDateTimeReads) ~
       (__ \ "method").read[String] ~
       (__ \ "editcount").read[Long] ~
-      (__ \ "registration").read[ZonedDateTime](zonedDateTimeReads)
-  )(SulAccount.apply _)
+      (__ \ "registration").read[ZonedDateTime](using zonedDateTimeReads)
+  )(SulAccount.apply)
 
   private val globalInfoReads: Reads[GlobalUserInfo] =
     (
       (__ \ "home").read[String] ~
         (__ \ "id").read[Long] ~
-        (__ \ "registration").read[ZonedDateTime](zonedDateTimeReads) ~
+        (__ \ "registration").read[ZonedDateTime](using zonedDateTimeReads) ~
         (__ \ "name").read[String] ~
         (__ \ "merged").read[Seq[SulAccount]] ~
         (__ \ "editcount").read[Long]
-    )(GlobalUserInfo.apply _)
+    )(GlobalUserInfo.apply)
 
   override def reads(json: JsValue): JsResult[GlobalUserInfo] =
     globalInfoReads.reads(json)
@@ -212,7 +212,7 @@ case class ImageReads(
       case Some(t) => Reads.pure[String](t)
       case None    => (__ \ "title").read[String]
     }) ~
-      (__ \ "timestamp").readNullable[ZonedDateTime](zonedDateTimeReads) ~
+      (__ \ "timestamp").readNullable[ZonedDateTime](using zonedDateTimeReads) ~
       (__ \ "user").readNullable[String] ~
       (__ \ "size").readNullable[Long] ~
       (__ \ "width").readNullable[Int] ~
@@ -225,7 +225,7 @@ case class ImageReads(
         .map(_.map(_.map(readKv).toMap)) ~
       (__ \ "mime").readNullable[String] ~
       (__ \ "mediatype").readNullable[String]
-  )(Image.basic _)
+  )(Image.basic)
 
   override def reads(json: JsValue): JsResult[Image] = imagesRead.reads(json)
 }
@@ -241,7 +241,7 @@ case class CategoryInfoReads()
       (__ \ "pages").read[Long] ~
       (__ \ "files").read[Long] ~
       (__ \ "subcats").read[Long]
-  )(CategoryInfo.apply _)
+  )(CategoryInfo.apply)
 
   override def reads(json: JsValue): JsResult[CategoryInfo] =
     categoryRead.reads(json)
@@ -261,12 +261,12 @@ case class UserContributorReads()
       (__ \ "parentid").read[Long] ~
       (__ \ "ns").readNullable[Int] ~
       (__ \ "title").read[String] ~
-      (__ \ "timestamp").read[ZonedDateTime](zonedDateTimeReads) ~
+      (__ \ "timestamp").read[ZonedDateTime](using zonedDateTimeReads) ~
       //      (__ \ "new").read[String] ~
       //      (__ \ "minor").read[Boolea] ~
       (__ \ "comment").readNullable[String] ~ // can be hidden
       (__ \ "size").readNullable[Long]
-  )(UserContrib.apply _)
+  )(UserContrib.apply)
 
   override def reads(json: JsValue): JsResult[UserContrib] =
     userContribRead.reads(json)

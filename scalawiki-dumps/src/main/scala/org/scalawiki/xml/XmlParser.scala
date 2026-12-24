@@ -18,7 +18,7 @@ case class SiteInfo(
 )
 
 class XmlParser(
-    val parser: XMLStreamReader2 with LocationInfo,
+    val parser: XMLStreamReader2 & LocationInfo,
     val pageFilter: Page => Boolean = PageFilter.all
 ) extends Iterable[Page] {
 
@@ -54,11 +54,8 @@ class XmlParser(
     _namespaces
   }
 
-  def close() =
-    parser match {
-      case stax2Parser: XMLStreamReader2 => stax2Parser.closeCompletely()
-      case _                             => parser.close()
-    }
+  // parser is always an XMLStreamReader2: the type says so
+  def close() = parser.closeCompletely()
 
   private def readSiteInfo() = {
     if (!parsedSiteInfo) {
@@ -229,7 +226,7 @@ object XmlParser {
       pageFilter: Page => Boolean = PageFilter.all
   ) =
     new XmlParser(
-      xmlReader.asInstanceOf[XMLStreamReader2 with LocationInfo],
+      xmlReader.asInstanceOf[XMLStreamReader2 & LocationInfo],
       pageFilter
     )
 

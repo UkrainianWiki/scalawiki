@@ -60,8 +60,8 @@ class MwBotSpec extends Specification with MockBotSpec {
 
   "MediaWikiVersion" should {
     "be ordered" in {
-      MediaWikiVersion("1.24") must be < MediaWikiVersion("1.25")
-      MediaWikiVersion("1.19") must be < MediaWikiVersion("1.24")
+      MediaWikiVersion("1.24") must beLessThan(MediaWikiVersion("1.25"))
+      MediaWikiVersion("1.19") must beLessThan(MediaWikiVersion("1.24"))
     }
   }
 }

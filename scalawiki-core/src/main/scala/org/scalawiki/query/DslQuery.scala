@@ -46,7 +46,7 @@ class DslQuery(
         trimmed.startsWith("{") || trimmed.startsWith("[")
       }
 
-    retry.Backoff()(odelay.Timer.default)(() =>
+    retry.Backoff()(using odelay.Timer.default)(() =>
       bot.post(params.toMap)
     ) flatMap { body =>
       val parser = new Parser(action)

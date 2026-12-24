@@ -50,7 +50,7 @@ class PropImagesSpec extends Specification with MockBotSpec {
         )
       )
 
-      val bot = getBot(commands: _*)
+      val bot = getBot(commands*)
 
       val action = Action(
         Query(
@@ -60,7 +60,7 @@ class PropImagesSpec extends Specification with MockBotSpec {
       )
 
       val result = bot.run(action).map(_.toSeq).await
-      result must have size 1
+      result must haveSize(1)
       val page = result(0)
       page === new Page(
         Some(736),
@@ -124,7 +124,7 @@ class PropImagesSpec extends Specification with MockBotSpec {
       )
     )
 
-    val bot = getBot(commands: _*)
+    val bot = getBot(commands*)
     val action = Action(
       Query(
         TitlesParam(Seq("Commons:Wiki_Loves_Earth_2015/Winners")),
@@ -134,7 +134,7 @@ class PropImagesSpec extends Specification with MockBotSpec {
     )
 
     val result = bot.run(action).await
-    result must have size 2
+    result must haveSize(2)
     //    val page = result(0)
     //    result(0) === new Page(Some(736), 0, "Albert Einstein", images = Seq(
     //      new Image("File:1919 eclipse positive.jpg"),

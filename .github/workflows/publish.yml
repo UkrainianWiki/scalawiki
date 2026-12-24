@@ -1,4 +1,4 @@
-# Publishes http-extensions, scalawiki-core, scalawiki-dumps and scalawiki-wlx (Scala 2.13) to
+# Publishes http-extensions, scalawiki-core, scalawiki-dumps and scalawiki-wlx (Scala 3) to
 # GitHub Packages when a version tag is pushed: `git tag -a 0.7.0-M1 -m 0.7.0-M1 <commit>`,
 # then `git push origin 0.7.0-M1`. A version is published once and never replaced: a fix is a
 # new tag. The packages are linked to this repository and inherit its (public) visibility.
