@@ -28,7 +28,7 @@
 1. **`SpecialNomination.fromConfig` without ficus** (published, used by wlxjury and every daily run): a missing optional key must still read as `None`/`Nil`, a present empty list as `Nil`, an unknown `mediaType` must still fail with the same message, a config without `nominations` must still give `Seq.empty`. Task 3 pins these in a spec on the ficus version first.
 2. **A JDK-only regression hidden in the compiler switch:** time or memory moving because of JDK 21 (GC defaults, string deduplication) must be seen apart from Scala 3's effect. Task 1 measures JDK 21 alone (same 2.13 jar, JDK 17 vs 21); Task 7 measures the whole phase.
 3. **play-json 3's readers changing what wlx parses** (numbers as strings, missing fields, `JsLookup` defaults) in the monument and image pipelines: Task 2's dry-run comparison against the `0.7.0` jar must show no differences in `dry-run/` and `csv-cache/`.
-4. **A mock replaced by a fake that checks less:** each `there was one(q).m(arg)` / `there was no(q).m(...)` verification in `StatisticsCsvCacheSpec` must become an assertion on the fake's call log with the same arguments, so a spec that passed for the right reason still does. Task 4 counts them before and after (18 + 1 raw `verify`).
+4. **A verification that checks less after the library swap:** each `there was one(q).m(arg)` / `there was no(q).m(...)` in `StatisticsCsvCacheSpec` must become a `was called` / `wasNever called` with the same arguments, and a failing one must still fail its example (mockito-scala throws rather than returning a specs2 result), so a spec that passed for the right reason still does. Task 4 counts them before and after (18 + 1 raw `verify`).
 5. **Laziness changed by a syntax rewrite:** `mapValues`/`filterKeys` rewritten into strict collections would change evaluation order and memory on wlx's large maps (`ImageDB`). Task 5 uses only `.view.mapValues`/`.view.filterKeys` and the performance check (Task 7) covers memory.
 
 ---
@@ -108,25 +108,23 @@
 - [ ] **Step 7: Dry-run comparison** as in Task 2 Step 4, `--scenarios cached`. Expected: no differences (the special nominations' reports are in `dry-run/`).
 - [ ] **Step 8: Commit and open the pull request** "Read Typesafe Config directly (ficus out); java.time in specs (chronoscala out)".
 
-### Task 4: Mocks to fakes
+### Task 4: specs2-mock to mockito-scala
+
+specs2-mock is a thin layer over Mockito with no Scala 3 artifact. mockito-scala (`org.mockito` `mockito-scala` 2.2.5, on mockito-core 5.25.0) is published for both 2.13 and 3, and its `IdiomaticMockito` keeps specs2-mock's stubbing syntax (`mock[T]`, `q.m(args) returns x`, `any[T]`), so the specs keep their shape and the change lands on 2.13, before the switch. Only the core module: `mockito-scala-specs2` depends on `specs2-core` 4.23.0 and would clash with specs2 5 (Task 6). ScalaMock 7.6.3 (2.13 and 3) was weighed and left out: its expectations (`(q.m _).expects(x).returning(y)`) would rewrite every stub, and it has no specs2 integration.
 
 **Files:**
-- Create: `scalawiki-wlx/src/test/scala/org/scalawiki/wlx/query/FakeImageQuery.scala`, `FakeMonumentQuery.scala`
+- Modify: `project/Dependencies.scala`, `build.sbt` (`specs2-mock` → `"org.mockito" %% "mockito-scala" % "2.2.5" % Test`)
 - Modify: `scalawiki-wlx/src/test/.../stat/StatisticsCsvCacheSpec.scala`, `stat/StatisticsSpec.scala`, `query/MonumentQueryApiSpec.scala`, `MonumentCsvExporterSpec.scala`, `CampaignListSpec.scala`; `scalawiki-bots/src/test/.../museum/PereiaslavSpec.scala`; `scalawiki-core/src/test/.../MwBotSpec.scala` (drop the unused `Mockito` mix-in)
-- Modify: `build.sbt` / `project/Dependencies.scala` (remove `specs2-mock`)
 
 **Interfaces:**
-- Produces:
-  - `class FakeImageQuery extends ImageQuery`: one settable answer per method (a `var` of a function from the method's arguments to its result, defaulting to a failed `Future` naming the method, so an unexpected call fails the spec), and `calls: Vector[ImageQueryCall]`, where `ImageQueryCall` is a sealed trait with one case class per method holding its arguments (`ImagesFromCategory(contest)`, `ImagesWithTemplateByIds(contest, pageIds)`, `MissingPageIds(pageIds)`, …).
-  - `class FakeMonumentQuery(val contest: Contest) extends MonumentQuery`: settable answers, the same failing default, no call log unless a spec needs one.
-  - `MwBot` where a spec only passes it: `MwBot.fromHost` is not called; use core's existing scripted test bot (`TestHttpClient`/`MockBotSpec` in `scalawiki-core/src/test/.../util/`) through `core % "test->test"`, which `scalawiki-wlx` and `scalawiki-bots` get if they don't have it yet; the two stubbed calls (`pageText` in `PereiaslavSpec`, `run(action)` in `CampaignListSpec`) script their one answer.
+- Produces: specs that mix in `org.mockito.IdiomaticMockito with org.mockito.ArgumentMatchersSugar` instead of `org.specs2.mock.Mockito`; no test helpers of their own. Task 6 needs nothing more than the `%%` artifact resolving to `_3`.
 
 - [ ] **Step 1: Count the verifications** — `grep -c "there was\|Mockito.verify" StatisticsCsvCacheSpec.scala`. Expected: 19 (18 + 1). Record each as (method, arguments, one/no) in the pull request body.
-- [ ] **Step 2: Write the fakes**; convert `StatisticsCsvCacheSpec`: each `q.m(args) returns x` → the fake's answer for `m`; each `there was one(q).m(args)` → `fake.calls.count(_ == M(args)) === 1`; each `there was no(q).m(...)` → no call of `M` in `fake.calls`; `any[Contest]` matchers → a predicate on the recorded case class.
+- [ ] **Step 2: Convert `StatisticsCsvCacheSpec`**: the mix-in as above; `mock[T]`, `returns` and `any[T]` stay; `there was one(q).m(args)` → `q.m(args) was called`; `there was no(q).m(args)` → `q.m(args) wasNever called`; the raw `org.mockito.Mockito.verify` (`:206`) → the idiomatic form. A verification wrapped in a specs2 result keeps a specs2 result (`... was called` throws on failure, so end the example with `ok` or the existing matcher).
 - [ ] **Step 3: Make it fail for the right reason** — temporarily break one production call the spec checks (e.g. have `StatisticsCsvCache` skip one `imagesWithTemplateByIds`); run the spec. Expected: FAIL on that verification. Revert.
-- [ ] **Step 4: Convert the other six specs**; remove `specs2-mock`.
-- [ ] **Step 5: Run the whole suite.** Expected: 0 failed, the same number of examples as before (no example dropped); `grep -rn "Mockito\|mock\[" --include=*.scala .` finds nothing; the verification count of Step 1 is matched by call-log assertions (Review Focus 4).
-- [ ] **Step 6: Commit and open the pull request** "specs: hand-written fakes instead of specs2-mock".
+- [ ] **Step 4: Convert the other six specs**; remove `specs2-mock`. Watch `monumentQuery.byMonumentTemplate(date = None)` (`StatisticsCsvCacheSpec.scala:89`, a default argument on a mocked method): if the stub no longer matches, state the argument (`byMonumentTemplate(None, …)` with every parameter) rather than rely on the mock's default-argument getter.
+- [ ] **Step 5: Run the whole suite.** Expected: 0 failed, the same number of examples as before (no example dropped); `grep -rn "org.specs2.mock\|there was" --include=*.scala .` finds nothing; the 19 verifications of Step 1 are each a `was called`/`wasNever called` with the same arguments (Review Focus 4).
+- [ ] **Step 6: Commit and open the pull request** "specs: mockito-scala instead of specs2-mock".
 
 ### Task 5: Syntax for Scala 3, on 2.13
 

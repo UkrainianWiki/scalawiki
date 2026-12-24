@@ -164,8 +164,9 @@ readiness survey of 2026-12-24; plan: `docs/superpowers/plans/2026-12-24-phase-1
 - scala-chart → JFreeChart 1.0.19 declared directly: no source imports scala-chart; wlx already
   uses the JFreeChart it brings.
 - specs2 4 → specs2 5.11.0 (built on Scala 3.9). specs2-mock has no Scala 3 artifact in any line,
-  so the 7 specs that mix it in (21 mocks of `MwBot`, `MonumentQuery`, `ImageQuery`) get small
-  hand-written fakes; specs2 5 also drops `must_==` (148 uses, `===` instead), `MatchResult` and
+  so the 7 specs that mix it in (21 mocks of `MwBot`, `MonumentQuery`, `ImageQuery`) move to
+  mockito-scala 2.2.5 (published for 2.13 and 3, on mockito-core; its `IdiomaticMockito` keeps the
+  `returns` stubs; not its specs2 module, which needs specs2 4), on 2.13 first; specs2 5 also drops `must_==` (148 uses, `===` instead), `MatchResult` and
   `NoLanguageFeatures`. specs2 4.x is published for Scala 3 too; 5 is chosen as the maintained line.
 - Errors on Scala 3: procedure syntax (10 `main` methods in the bots) and `do … while` (2). Unicode
   arrows, `JavaConverters` and the deprecated `mapValues` only warn on 3.9; they are rewritten
@@ -384,7 +385,6 @@ query DSL and Play JSON, for wlx). The rest are reviewed in phase 0 and closed o
 
 - The order of the Scala 3 fixes inside phase 1 (a 2.13 `-Xsource:3` pass first, or not).
 - Whether the DSL's parsers move to `formatversion=2` or the transport asks for the old format.
-- Fakes versus other test doubles where specs2-mock goes.
 - Whether `WriteWatcher`'s gate goes in phase 2.
 - Whether `0.7.0-M1` precedes `0.7.0` (wlxjury's preference).
 
