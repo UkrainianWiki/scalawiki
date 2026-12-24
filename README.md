@@ -6,7 +6,7 @@ scalawiki is an experimental MediaWiki client in Scala on early stages of develo
 
 [![CI](https://github.com/UkrainianWiki/scalawiki/actions/workflows/ci.yml/badge.svg)](https://github.com/UkrainianWiki/scalawiki/actions/workflows/ci.yml)
 
-**Requirements:** Java 21 or later, to build and to use the jars, which are compiled for Java 21. Scala 2.13, sbt. See [RUNNING.md](RUNNING.md) to run the WLM/WLE statistics.
+**Requirements:** Java 21 or later, to build and to use the jars, which are compiled for Java 21. Scala 3, sbt. See [RUNNING.md](RUNNING.md) to run the WLM/WLE statistics.
 
 
 Why [another client library for MediaWiki](https://www.mediawiki.org/wiki/API:Client_code)?
@@ -31,7 +31,7 @@ This library uses [Scala Futures](http://docs.scala-lang.org/overviews/core/futu
 
 # Using a release
 
-Releases are published to GitHub Packages (Maven) from plain version tags (`0.7.0-M1`, `0.7.0`): `http-extensions`, `scalawiki-core`, `scalawiki-dumps` and `scalawiki-wlx`, for Scala 2.13. Add the resolver and the dependency:
+Releases are published to GitHub Packages (Maven) from plain version tags (`0.7.0-M1`, `0.7.0`): `http-extensions`, `scalawiki-core`, `scalawiki-dumps` and `scalawiki-wlx`: for Scala 2.13 up to `0.7.x`, for Scala 3 from `0.8.0`. Add the resolver and the dependency:
 
 ```scala
 resolvers += "GitHub Packages (scalawiki)" at "https://maven.pkg.github.com/UkrainianWiki/scalawiki"
@@ -45,4 +45,4 @@ credentials += Credentials("GitHub Package Registry", "maven.pkg.github.com",
   "<your GitHub login>", "<classic PAT with read:packages only>")
 ```
 
-To build against a local change instead, run `sbt 'set ThisBuild / version := "0.7.0-SNAPSHOT"' publishLocal` here and depend on `0.7.0-SNAPSHOT`.
+To build against a local change instead, run `sbt 'set ThisBuild / version := "0.8.0-SNAPSHOT"' publishLocal` here and depend on `0.8.0-SNAPSHOT`.

@@ -52,7 +52,7 @@ if (-not $jdkBin -or -not (Test-Path (Join-Path $jdkBin 'jcmd.exe'))) {
   throw 'mem-profile: no JDK with jcmd found (pass -Jdk or set JAVA_HOME)'
 }
 
-$jar = Get-ChildItem (Join-Path $repo 'scalawiki-wlx\target\scala-2.13') -Filter 'scalawiki-wlx-*.jar' -ErrorAction SilentlyContinue |
+$jar = Get-ChildItem (Join-Path $repo 'scalawiki-wlx\target\scala-3.9.0') -Filter 'scalawiki-wlx-*.jar' -ErrorAction SilentlyContinue |
   Where-Object { $_.Name -notmatch '(-javadoc|-sources|_2\.1)' } |
   Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 if (-not $jar) { throw 'mem-profile: no fat jar (run: sbt scalawiki-wlx/assembly)' }
