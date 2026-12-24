@@ -35,8 +35,11 @@ Releases are published to GitHub Packages (Maven) from plain version tags (`0.7.
 
 ```scala
 resolvers += "GitHub Packages (scalawiki)" at "https://maven.pkg.github.com/UkrainianWiki/scalawiki"
+// a Scala 2.13 project: 0.7.0, the last 2.13 release
 libraryDependencies += "org.scalawiki" %% "scalawiki-core" % "0.7.0"
 ```
+
+A Scala 3 project needs a release from `0.8.0` on (`%%` then picks the `_3` artifacts). Until the first one is published, build against `0.8.0-SNAPSHOT` from a local `publishLocal`, as the last paragraph of this section says.
 
 GitHub Packages asks for a token even for public packages, and only a **classic** personal access token works with its Maven registry: create one with the `read:packages` scope only, and keep it in `~/.sbt/1.0/github.sbt` (global settings for every sbt build on the machine, outside any repository):
 
