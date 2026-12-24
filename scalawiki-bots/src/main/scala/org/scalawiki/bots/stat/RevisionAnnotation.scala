@@ -23,10 +23,12 @@ class RevisionAnnotation(
 
   val byRevisionContent: Map[Revision, Seq[String]] = annotatedElements
     .groupBy(_.getRevision)
+    .view
     .mapValues(_.map(_.getElement))
     .toMap
   val byUserContent: Map[String, Seq[String]] = annotatedElements
     .groupBy(_.getRevision.user.flatMap(_.name) getOrElse "")
+    .view
     .mapValues(_.map(_.getElement))
     .toMap
 

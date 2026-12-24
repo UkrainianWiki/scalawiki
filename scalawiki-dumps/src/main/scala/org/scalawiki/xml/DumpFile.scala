@@ -2,7 +2,7 @@ package org.scalawiki.xml
 
 import java.nio.file.{Files, Path, Paths}
 
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 
 abstract class DumpFile(info: DumpFileInfo)
 
@@ -92,7 +92,7 @@ object DumpFile {
     println(dump)
   }
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val filename = args(0)
     process(filename)
   }

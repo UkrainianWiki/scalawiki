@@ -219,7 +219,7 @@ class Pereiaslav(conf: Config, fs: FileSystem = FileSystems.getDefault) {
 
 object Pereiaslav {
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
 
     //    val localhost = Site.localhost
     //    val bot = MwBot.get(localhost)

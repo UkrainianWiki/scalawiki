@@ -46,7 +46,7 @@ case class ImageDB(
 
   val filesList = recentlyTakenFiles
     .toList
-    .flatMap(file => scala.io.Source.fromFile(file).getLines.toList)
+    .flatMap(file => scala.io.Source.fromFile(file).getLines().toList)
 
   lazy val ineligible: Seq[Image] = withCorrectIds.filter { i =>
     val after30 = !ignoreRecentlyTaken &&
@@ -88,7 +88,7 @@ case class ImageDB(
     _byAuthor.compose(ImageGrouping.byRegion)
 
   lazy val _byMegaPixelsAndAuthor =
-    _byMegaPixels.grouped.mapValues { images =>
+    _byMegaPixels.grouped.view.mapValues { images =>
       images.groupBy(_.author.getOrElse(""))
     }
 
@@ -132,7 +132,7 @@ case class ImageDB(
       predicate: Int => Boolean
   ): Map[String, Seq[Image]] = {
     _byMegaPixels.grouped
-      .filterKeys(mpx => mpx >= 0 && predicate(mpx))
+      .view.filterKeys(mpx => mpx >= 0 && predicate(mpx))
       .values
       .flatten
       .toSeq
@@ -140,16 +140,16 @@ case class ImageDB(
   }
 
   def authorsCountById: Map[String, Int] =
-    _byId.grouped.mapValues(_.flatMap(_.author).toSet.size).toMap
+    _byId.grouped.view.mapValues(_.flatMap(_.author).toSet.size).toMap
 
-  def imageCountById: Map[String, Int] = _byId.grouped.mapValues(_.size).toMap
+  def imageCountById: Map[String, Int] = _byId.grouped.view.mapValues(_.size).toMap
 
   def byNumberOfAuthors: Map[Int, Map[String, Iterable[Image]]] = {
     _byId.grouped
       .groupBy { case (id, photos) =>
         photos.flatMap(_.author).toSet.size
       }
-      .mapValues(_.toMap)
+      .view.mapValues(_.toMap)
       .toMap
   }
 
@@ -158,7 +158,7 @@ case class ImageDB(
       .groupBy { case (id, photos) =>
         photos.size
       }
-      .mapValues(_.toMap)
+      .view.mapValues(_.toMap)
       .toMap
   }
 
@@ -181,7 +181,7 @@ case class ImageDB(
 
 class Grouping[T, F](name: String, val f: F => T, data: Iterable[F]) {
 
-  val grouped: Map[T, Seq[F]] = data.groupBy(f).mapValues(_.toSeq).toMap
+  val grouped: Map[T, Seq[F]] = data.groupBy(f).view.mapValues(_.toSeq).toMap
 
   def by(key: T): Seq[F] = grouped.getOrElse(key, Nil)
 
@@ -197,7 +197,7 @@ class Grouping[T, F](name: String, val f: F => T, data: Iterable[F]) {
 
   def compose(g: F => T): NestedGrouping[T, F] =
     new NestedGrouping(
-      grouped.mapValues(v => new Grouping("", g, v)).toMap
+      grouped.view.mapValues(v => new Grouping("", g, v)).toMap
     )
 
 }

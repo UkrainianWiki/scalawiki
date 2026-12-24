@@ -38,6 +38,7 @@ object Gallery {
     val picturesPerMonument = imageDb.images
       .flatMap(_.monumentIds)
       .groupBy(identity)
+      .view
       .mapValues(_.size)
       .toMap
     picturesPerMonument.filter { case (_, size) => sizePredicate(size) }.keySet

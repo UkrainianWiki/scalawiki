@@ -76,6 +76,7 @@ trait AdmDivision {
 
     entries
       .groupBy { case (id, adm) => adm }
+      .view
       .mapValues(_.toMap.keySet)
       .toMap
   }
@@ -150,7 +151,7 @@ trait AdmRegion extends AdmDivision {
     regions.sortBy(_.shortCode).map(_.fullName)
 
   lazy val regionById: Map[String, AdmDivision] =
-    regions.groupBy(_.shortCode).mapValues(_.head).toMap
+    regions.groupBy(_.shortCode).view.mapValues(_.head).toMap
 
   override def regionName(regId: String) =
     byMonumentId(regId).map(_.fullName).getOrElse("")
@@ -334,6 +335,7 @@ object Country {
   lazy val countryMap: Map[String, Country] =
     (fromJavaLocales ++ customCountries)
       .groupBy(_.code.toLowerCase)
+      .view
       .mapValues(_.head)
       .toMap
 

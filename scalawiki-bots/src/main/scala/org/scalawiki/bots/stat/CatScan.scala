@@ -13,7 +13,7 @@ import org.scalawiki.dto.{Namespace, Page}
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 import scala.collection.SortedSet
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
@@ -49,7 +49,7 @@ object CatScan {
     "ru" -> "Категория:Крым"
   )
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val lang = "ru"
     val host = lang + ".wikipedia.org"
     val title = cats(lang)
@@ -100,7 +100,7 @@ object CatScan {
     val thisCat =
       catsWithLinks(title, namespaces = Set(Namespace.MAIN), bot).map {
         articles =>
-          import scala.collection.JavaConverters._
+          import scala.jdk.CollectionConverters._
 
           val size = articles.size
           val titles: Set[String] = articles.map(_.title).toSet

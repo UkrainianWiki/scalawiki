@@ -7,16 +7,16 @@ import org.scalawiki.wlx.stat.reports.RateInputDistribution
 case class NumberOfAuthorsBonus(stat: ContestStat, rateRanges: RateRanges)
   extends Rater {
   val authorsByMonument: Map[String, Set[String]] = oldImagesByMonumentId
-    .mapValues { images =>
+    .view.mapValues { images =>
       images.map(_.author.getOrElse("")).toSet
     }
     .toMap
 
   val authorsNumberByMonument: Map[String, Int] =
-    authorsByMonument.mapValues(_.size).toMap
+    authorsByMonument.view.mapValues(_.size).toMap
 
   val distribution: Map[Int, Int] =
-    authorsNumberByMonument.values.groupBy(identity).mapValues(_.size).toMap
+    authorsNumberByMonument.values.groupBy(identity).view.mapValues(_.size).toMap
 
   if (stat.config.exists(_.rateInputDistribution)) {
     new RateInputDistribution(

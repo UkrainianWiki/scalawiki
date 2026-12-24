@@ -23,30 +23,30 @@ class UaUkJsonMappingSpec extends Specification {
     "represent empty-dest entries as identity (source → Seq(source))" in {
       // "паспорт" has dest="" in ua_uk.json
       mapping.fieldMap must haveKey("паспорт")
-      mapping.fieldMap("паспорт") must_== Seq("паспорт")
+      mapping.fieldMap("паспорт") === Seq("паспорт")
     }.pendingUntilFixed("ignore unmapped fields")
 
     "parse sqlMap with Field type entry" in {
       // adm2 → {type:Field, value:rayon}
       mapping.sqlMap must haveKey("adm2")
-      mapping.sqlMap("adm2") must_== SqlEntry("Field", "rayon")
+      mapping.sqlMap("adm2") === SqlEntry("Field", "rayon")
     }
 
     "parse sqlMap with Text type entry" in {
       // adm0 → {type:Text, value:ua}
       mapping.sqlMap must haveKey("adm0")
-      mapping.sqlMap("adm0") must_== SqlEntry("Text", "ua")
+      mapping.sqlMap("adm0") === SqlEntry("Text", "ua")
     }
 
     "parse sqlMap with Raw type entry" in {
       // adm1 → {type:Raw, value:LOWER(`iso_oblast`)}
       mapping.sqlMap must haveKey("adm1")
-      mapping.sqlMap("adm1").entryType must_== "Raw"
+      mapping.sqlMap("adm1").entryType === "Raw"
     }
 
     "preserve sql_data key insertion order in sqlKeyOrder" in {
       // actual first key in ua_uk.json sql_data is "country"
-      mapping.sqlKeyOrder.head must_== "country"
+      mapping.sqlKeyOrder.head === "country"
       mapping.sqlKeyOrder must contain("adm0")
       mapping.sqlKeyOrder must contain("adm2")
       val adm0Idx = mapping.sqlKeyOrder.indexOf("adm0")
@@ -62,7 +62,7 @@ class UaUkJsonMappingSpec extends Specification {
       val row = Map("назва" -> "Церква Святого Миколая")
       val result = UaUkJsonMapping.applyMapping(row, mapping)
       result must haveKey("name")
-      result("name") must_== "Церква Святого Миколая"
+      result("name") === "Церква Святого Миколая"
       result must not haveKey("назва")
     }
 
@@ -71,8 +71,8 @@ class UaUkJsonMappingSpec extends Specification {
       val result = UaUkJsonMapping.applyMapping(row, mapping)
       result must haveKey("commonscat")
       result must haveKey("gallery")
-      result("commonscat") must_== "Churches in Kyiv"
-      result("gallery") must_== "Churches in Kyiv"
+      result("commonscat") === "Churches in Kyiv"
+      result("gallery") === "Churches in Kyiv"
       result must not haveKey("галерея")
     }
 
@@ -81,7 +81,7 @@ class UaUkJsonMappingSpec extends Specification {
       val row = Map("район" -> "Шевченківський")
       val result = UaUkJsonMapping.applyMapping(row, mapping)
       result must haveKey("adm2")
-      result("adm2") must_== "Шевченківський"
+      result("adm2") === "Шевченківський"
       result must not haveKey("rayon")
       result must not haveKey("район")
     }
@@ -90,9 +90,9 @@ class UaUkJsonMappingSpec extends Specification {
       val row = Map("ID" -> "14-101-0001")
       val result = UaUkJsonMapping.applyMapping(row, mapping)
       result must haveKey("adm0")
-      result("adm0") must_== "ua"
+      result("adm0") === "ua"
       result must haveKey("lang")
-      result("lang") must_== "uk"
+      result("lang") === "uk"
     }
 
     "skip Raw entry (adm1 not injected as literal)" in {
@@ -105,7 +105,7 @@ class UaUkJsonMappingSpec extends Specification {
       val row = Map("unknownField" -> "someValue")
       val result = UaUkJsonMapping.applyMapping(row, mapping)
       result must haveKey("unknownField")
-      result("unknownField") must_== "someValue"
+      result("unknownField") === "someValue"
     }.pendingUntilFixed("ignore unmapped fields")
 
     "sql_data Field entry whose value is absent from row produces no column (case A)" in {
@@ -121,16 +121,16 @@ class UaUkJsonMappingSpec extends Specification {
       val row = Map("паспорт" -> "12345", "наказ" -> "№100")
       val result = UaUkJsonMapping.applyMapping(row, mapping)
       result must haveKey("паспорт")
-      result("паспорт") must_== "12345"
+      result("паспорт") === "12345"
       result must haveKey("наказ")
-      result("наказ") must_== "№100"
+      result("наказ") === "№100"
     }.pendingUntilFixed("ignore unmapped fields")
 
     "handle collision: case D — sqlKey already in row, drop old key" in {
       val row = Map("галерея" -> "SomeCat")
       val result = UaUkJsonMapping.applyMapping(row, mapping)
       result must haveKey("commonscat")
-      result("commonscat") must_== "SomeCat"
+      result("commonscat") === "SomeCat"
     }
 
     "full round-trip: realistic monument row" in {
@@ -144,14 +144,14 @@ class UaUkJsonMappingSpec extends Specification {
         "фото"    -> "Horodetsky House.jpg"
       )
       val result = UaUkJsonMapping.applyMapping(row, mapping)
-      result("id")       must_== "14-101-0001"
-      result("name")     must_== "Будинок Городецького"
-      result("adm2")     must_== "Печерський"
-      result("lat")      must_== "50.4501"
-      result("lon")      must_== "30.5234"
-      result("image")    must_== "Horodetsky House.jpg"
-      result("adm0")     must_== "ua"
-      result("lang")     must_== "uk"
+      result("id")       === "14-101-0001"
+      result("name")     === "Будинок Городецького"
+      result("adm2")     === "Печерський"
+      result("lat")      === "50.4501"
+      result("lon")      === "30.5234"
+      result("image")    === "Horodetsky House.jpg"
+      result("adm0")     === "ua"
+      result("lang")     === "uk"
     }
   }
 
@@ -166,9 +166,9 @@ class UaUkJsonMappingSpec extends Specification {
       val sqlNonRaw = mapping.sqlKeyOrder.filter(k =>
         mapping.sqlMap.get(k).exists(e => e.entryType == "Field" || e.entryType == "Text")
       )
-      headers.take(sqlNonRaw.size) must_== sqlNonRaw
+      headers.take(sqlNonRaw.size) === sqlNonRaw
       val remaining = headers.drop(sqlNonRaw.size)
-      remaining must_== remaining.sorted
+      remaining === remaining.sorted
     }
 
     "not include Raw sql_data keys in the sql-first section" in {

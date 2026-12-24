@@ -31,12 +31,12 @@ class MonumentDB(
     monuments
       .flatMap(m => m.types.map(t => (t, m)))
       .groupBy(_._1)
-      .mapValues(seq => seq.map(_._2))
+      .view.mapValues(seq => seq.map(_._2))
       .toMap
   }
 
   val _byTypeAndRegion: Map[String, Map[String, Iterable[Monument]]] =
-    _byType.mapValues(_.groupBy(m => Monument.getRegionId(m.id))).toMap
+    _byType.view.mapValues(_.groupBy(m => Monument.getRegionId(m.id))).toMap
 
   def ids: Set[String] = _byId.keySet
 
@@ -92,7 +92,7 @@ class MonumentDB(
         )
       )
       .groupBy(u => s"${u.page}/${u.regionId}/${u.name}")
-      .mapValues { places =>
+      .view.mapValues { places =>
         places.head.copy(monuments = places.flatMap(_.monuments))
       }
       .values

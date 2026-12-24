@@ -54,7 +54,7 @@ case class RateRanges(
 
 object RateRanges {
 
-  import scala.collection.JavaConverters._
+  import scala.jdk.CollectionConverters._
 
   def apply(config: Config): RateRanges = {
     val sameAuthorZeroBonus =

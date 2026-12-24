@@ -30,7 +30,7 @@ case class NumberOfInteriorImagesBonus(
 ) extends Rater {
 
   val interiorImagesByMonument: Map[String, Int] =
-    oldImagesByMonumentId.mapValues(_.count(NumberOfInteriorImagesBonus.isInterior)).toMap
+    oldImagesByMonumentId.view.mapValues(_.count(NumberOfInteriorImagesBonus.isInterior)).toMap
 
   override def rate(monumentId: String, author: String): Double =
     rateRanges.rate(interiorImagesByMonument.getOrElse(monumentId, 0))

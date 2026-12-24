@@ -40,8 +40,8 @@ class CookieJar(blacklist: EffectiveTldList) {
       val domain = src.domain.getOrElse(uri.authority.host.address)
       val path = src.path.getOrElse(uri.path.toString)
       val expiration = src.expires match {
-        case x: Some[DateTime] ⇒ x
-        case None ⇒ src.maxAge.map(age ⇒ DateTime.now + age)
+        case x: Some[DateTime] => x
+        case None => src.maxAge.map(age => DateTime.now + age)
       }
       StoredCookie(
         src.name,
@@ -58,7 +58,7 @@ class CookieJar(blacklist: EffectiveTldList) {
   private var jar: CookieJar_ = CookieJar_("", Map.empty, Map.empty)
 
   def cookiesFor(uri: Uri) =
-    jar.cookiesFor(uri).map(c ⇒ StoredCookie.toHttpCookie(c))
+    jar.cookiesFor(uri).map(c => StoredCookie.toHttpCookie(c))
 
   def setCookie(cookie: HttpCookie, source: Uri) = {
     val storedCookie = StoredCookie.toStoredCookie(cookie)(source)
@@ -99,15 +99,15 @@ class CookieJar(blacklist: EffectiveTldList) {
     ): Map[String, StoredCookie] = {
       val now = DateTime.now
       val newCookies = removeStale(cookies, now)
-        .filter(c ⇒ uri.scheme == "https" || !c._2.secure)
-        .filter(c ⇒ uri.path.startsWith(Uri.Path(c._2.path)))
+        .filter(c => uri.scheme == "https" || !c._2.secure)
+        .filter(c => uri.path.startsWith(Uri.Path(c._2.path)))
       val totalCookies = accum ++ newCookies
       domain match {
-        case Nil ⇒ totalCookies
-        case head :: tail ⇒
+        case Nil => totalCookies
+        case head :: tail =>
           subdomains.get(head) match {
-            case None ⇒ totalCookies
-            case Some(jar) ⇒ jar._getCookies(tail, uri, totalCookies)
+            case None => totalCookies
+            case Some(jar) => jar._getCookies(tail, uri, totalCookies)
           }
       }
     }
@@ -126,10 +126,10 @@ class CookieJar(blacklist: EffectiveTldList) {
     ): CookieJar_ = {
       val now = DateTime.now
       domain match {
-        case Nil ⇒
+        case Nil =>
           val newCookies = removeStale(cookies, now) + (cookie.name -> cookie)
           this.copy(cookies = newCookies)
-        case head :: tail ⇒
+        case head :: tail =>
           lazy val newSubJar = CookieJar_(head, Map.empty, Map.empty)
           val subJar = subdomains.getOrElse(head, newSubJar)
           this.copy(subdomains =
@@ -139,7 +139,7 @@ class CookieJar(blacklist: EffectiveTldList) {
     }
 
     def removeStale(cookies: Map[String, StoredCookie], cutoff: DateTime) =
-      cookies.filter(c ⇒ c._2.expires.forall(_ > cutoff))
+      cookies.filter(c => c._2.expires.forall(_ > cutoff))
   }
 
 }

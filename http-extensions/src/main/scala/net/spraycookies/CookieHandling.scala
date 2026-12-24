@@ -12,20 +12,20 @@ object CookieHandling {
       cookieSource: Option[CookieJar],
       cookieTarget: Option[CookieJar]
   )(
-      innerPipeline: HttpRequest ⇒ Future[HttpResponse]
-  )(implicit context: ExecutionContext) = { req: HttpRequest ⇒
+      innerPipeline: HttpRequest => Future[HttpResponse]
+  )(implicit context: ExecutionContext) = { (req: HttpRequest) =>
     {
       val cookiedReq =
-        cookieSource.foldLeft(req)((_, jar) ⇒ addCookies(jar)(req))
+        cookieSource.foldLeft(req)((_, jar) => addCookies(jar)(req))
       val fResp = innerPipeline(cookiedReq)
-      fResp.map(res ⇒ {
-        cookieTarget.foldLeft(res)((_, jar) ⇒ storeCookies(jar, req.uri)(res))
+      fResp.map(res => {
+        cookieTarget.foldLeft(res)((_, jar) => storeCookies(jar, req.uri)(res))
       })
     }
   }
 
-  def addCookies(cookieJar: CookieJar): HttpRequest ⇒ HttpRequest = {
-    req: HttpRequest ⇒
+  def addCookies(cookieJar: CookieJar): HttpRequest => HttpRequest = {
+    (req: HttpRequest) =>
       {
         val cookies = cookieJar.cookiesFor(req.uri)
         if (cookies.isEmpty) req
@@ -38,11 +38,11 @@ object CookieHandling {
 
   def storeCookies(
       cookieJar: CookieJar,
-      uri: ⇒ Uri
-  ): HttpResponse ⇒ HttpResponse = { res: HttpResponse ⇒
+      uri: => Uri
+  ): HttpResponse => HttpResponse = { (res: HttpResponse) =>
     {
-      val cookieHeaders = res.headers collect { case c: `Set-Cookie` ⇒ c }
-      for (c ← cookieHeaders.map(ch ⇒ ch.cookie)) {
+      val cookieHeaders = res.headers collect { case c: `Set-Cookie` => c }
+      for (c <- cookieHeaders.map(ch => ch.cookie)) {
         cookieJar.setCookie(c, uri)
       }
       res

@@ -1,5 +1,7 @@
 package org.scalawiki.bots
 
+import org.rogach.scallop.{flagConverter, stringListConverter}
+
 import java.util.regex.Pattern
 import scala.util.matching.{Regex, RegexFactory}
 
@@ -84,7 +86,7 @@ object Replace {
     )
   }
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val cfg = parse(args)
   }
 }

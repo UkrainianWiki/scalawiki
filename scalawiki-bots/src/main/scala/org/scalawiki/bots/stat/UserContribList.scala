@@ -14,7 +14,7 @@ object UserContribList extends WithBot with QueryLibrary {
 
   val host = "es.wikipedia.org"
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
 
     val minEdits = 300
     val minRecentEdits = 20

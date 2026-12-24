@@ -5,7 +5,7 @@ import java.net.URLEncoder
 import org.jsoup.Jsoup
 import org.scalawiki.http.HttpClient
 
-import scala.collection.JavaConverters._
+import scala.jdk.CollectionConverters._
 import scala.concurrent.ExecutionContext.Implicits.global
 
 case class Institution(

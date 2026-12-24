@@ -93,7 +93,7 @@ object ShortLinksBot {
     } else Future.successful(line)
   }
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val lines = Source.fromFile("arch.txt").getLines().toSeq
 
     val parallel = false

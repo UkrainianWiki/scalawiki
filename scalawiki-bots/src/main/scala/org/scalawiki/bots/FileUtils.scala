@@ -29,7 +29,7 @@ object FileUtils {
     *   lines from the file
     */
   def read(filename: String)(implicit codec: Codec): mutable.Buffer[String] =
-    Source.fromFile(filename).getLines.toBuffer
+    Source.fromFile(filename).getLines().toBuffer
 
   /** Save lines to file, overwriting it
     *

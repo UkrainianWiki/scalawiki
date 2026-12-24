@@ -19,7 +19,7 @@ trait RegionTypes {
   def codeToType: Map[String, RegionType]
 
   def groupTypes(types: Seq[RegionType]): Map[String, RegionType] =
-    types.groupBy(_.code).mapValues(_.head).toMap
+    types.groupBy(_.code).view.mapValues(_.head).toMap
 
   def nameToType(name: String): Seq[RegionType] =
     regionTypes.filter(_.names.exists(name.toLowerCase.contains))

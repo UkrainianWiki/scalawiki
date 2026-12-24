@@ -6,7 +6,7 @@ import org.scalacheck.Properties
 object EffectiveTldListSpecification
     extends Properties("EffectiveTldListSpecification") {
 
-  property("contains") = forAll { (a: String, b: String) ⇒
+  property("contains") = forAll { (a: String, b: String) =>
     val tldList = new TrieTldList {
       val domainTrie = TldTrie(List(a).iterator)
     }

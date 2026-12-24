@@ -7,8 +7,8 @@ import scala.io.Source
 
 class XmlIndex(val pages: Seq[PageIndex]) {
 
-  val _byId = pages.groupBy(_.id).mapValues(_.head)
-  val _byTitle = pages.groupBy(_.title).mapValues(_.head)
+  val _byId = pages.groupBy(_.id).view.mapValues(_.head)
+  val _byTitle = pages.groupBy(_.title).view.mapValues(_.head)
   val nl = System.lineSeparator()
 
   def save(os: OutputStream) = {

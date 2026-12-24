@@ -10,6 +10,7 @@ case class NewlyPicturedPerAuthorBonus(
 
   val oldMonumentIdsByAuthor: Map[String, Set[String]] = oldImages
     .groupBy(_.author.getOrElse(""))
+    .view
     .mapValues(_.flatMap(_.monumentId).toSet)
     .toMap
 

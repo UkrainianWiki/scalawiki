@@ -20,7 +20,7 @@ object DefaultEffectiveTldList extends TrieTldList {
     val inputStream = getClass.getResourceAsStream("/effectivetlds.lst")
     Source
       .fromInputStream(inputStream, "UTF-8")
-      .getLines
+      .getLines()
       .filterNot(_.startsWith("//"))
       .filterNot(_.isEmpty)
   }

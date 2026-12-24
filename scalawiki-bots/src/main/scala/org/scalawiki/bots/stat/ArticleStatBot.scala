@@ -89,7 +89,7 @@ object ArticleStatBot {
     bot.stat(event)
   }
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
 
     val (contests, weeks) = Events.events()
 

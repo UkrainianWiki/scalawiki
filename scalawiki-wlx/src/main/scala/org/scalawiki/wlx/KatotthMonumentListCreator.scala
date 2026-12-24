@@ -135,7 +135,7 @@ object KatotthMonumentListCreator {
           ukWiki.page(page).edit(pageText)
         }
         Future.sequence(subPageFutures)
-      } else Future.sequence(Seq(Future.successful()))
+      } else Future.sequence(Seq(Future.successful(())))
     })
   }
 
@@ -164,7 +164,7 @@ object KatotthMonumentListCreator {
         k2k.koatuu.get -> k2k.monumentIds
       }
       .groupBy(_._1)
-      .mapValues(_.flatMap(_._2))
+      .view.mapValues(_.flatMap(_._2))
       .toMap
 
     val table = Table(

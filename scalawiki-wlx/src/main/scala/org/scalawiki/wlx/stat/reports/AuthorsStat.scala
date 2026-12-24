@@ -138,7 +138,7 @@ class AuthorsStat(val uploadImages: Boolean = false) {
   ): String = {
 
     val sections = byAuthor
-      .mapValues(images =>
+      .view.mapValues(images =>
         monumentDb.fold(images)(db => images.filter(_.monumentId.fold(false)(db.ids.contains)))
       )
       .collect {
@@ -146,7 +146,7 @@ class AuthorsStat(val uploadImages: Boolean = false) {
           val userLink = s"[[User:$user|$user]]"
           val header = s"== $userLink ==\n"
           val descriptions = images
-            .map(i => i.mpx + " МПкс (" + i.resolution.getOrElse("") + ")")
+            .map(i => i.mpx.toString + " МПкс (" + i.resolution.getOrElse("") + ")")
 
           header + Image.gallery(images.map(_.title), descriptions)
       }

@@ -188,7 +188,7 @@ class ReporterRegistry(
       step("exportImagesCsv") {
         val contestYear = stat.contest.year
         stat.dbsByYear.foreach { imageDb =>
-          ImageCsvExporter.export(
+          ImageCsvExporter.`export`(
             imageDb,
             stat.contest.campaign,
             isCurrent = imageDb.contest.year == contestYear,
@@ -222,7 +222,7 @@ class NumberOfMonumentsByNumberOfPictures(
     imageDb.images.flatMap(_.monumentIds).groupBy(identity).values.map(_.size)
   val numberOfMonumentsByNumberOfPictures = picturesPerMonument
     .groupBy(identity)
-    .mapValues(_.size)
+    .view.mapValues(_.size)
     .toSeq
     .sortBy { case (pictures, monuments) => -pictures }
 

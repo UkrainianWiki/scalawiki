@@ -204,7 +204,7 @@ class ImageDbProvider(
 
   private def writeCsvCache(imageDb: ImageDB): Unit =
     if (csvAutoCache)
-      ImageCsvExporter.export(imageDb, contest.campaign, isCurrent = false, csvDir)
+      ImageCsvExporter.`export`(imageDb, contest.campaign, isCurrent = false, csvDir)
 
   private def writeTotalCsvCache(imageDb: ImageDB): Unit =
     if (csvAutoCache)

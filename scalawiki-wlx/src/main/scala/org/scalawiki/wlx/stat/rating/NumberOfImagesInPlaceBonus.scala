@@ -16,7 +16,7 @@ case class NumberOfImagesInPlaceBonus(
   val perPlaceStat = PerPlaceStat(oldImagesDb)
   val unknownPlaceMonumentsByAuthor = mutable.Map[String, Set[String]]()
   val authorsByMonument: Map[String, Set[String]] = oldImagesByMonumentId
-    .mapValues { images =>
+    .view.mapValues { images =>
       images.map(_.author.getOrElse("")).toSet
     }
     .toMap

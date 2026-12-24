@@ -19,7 +19,7 @@ case class ListConfigImpl(templateName: String, namesMap: Map[String, String])
 
 object ListConfig {
 
-  import scala.collection.JavaConverters._
+  import scala.jdk.CollectionConverters._
 
   def load(name: String): ListConfig = {
     fromConfig(ConfigFactory.load(name))

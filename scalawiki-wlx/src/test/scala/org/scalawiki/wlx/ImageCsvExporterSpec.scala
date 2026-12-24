@@ -45,7 +45,7 @@ class ImageCsvExporterSpec extends Specification {
   ): String = {
     val dir = Files.createTempDirectory("image-csv-spec")
     val imageDb = new ImageDB(contest, images, None)
-    ImageCsvExporter.export(imageDb, contest.campaign, isCurrent, dir.toString)
+    ImageCsvExporter.`export`(imageDb, contest.campaign, isCurrent, dir.toString)
     val expectedName = ImageCsvExporter.filename(contest.campaign, contest.year, isCurrent, dir.toString)
     new String(Files.readAllBytes(java.nio.file.Paths.get(expectedName)), "UTF-8")
   }
@@ -59,12 +59,12 @@ class ImageCsvExporterSpec extends Specification {
 
     "produce <campaign>-<year>-images.csv for a previous year (outputDir non-empty)" in {
       val name = ImageCsvExporter.filename("WLM-UA", 2022, isCurrent = false, outputDir = "output")
-      name must_== s"output${java.io.File.separator}WLM-UA-2022-images.csv"
+      name === s"output${java.io.File.separator}WLM-UA-2022-images.csv"
     }
 
     "produce bare <campaign>-<year>-images.csv when outputDir is empty" in {
       val name = ImageCsvExporter.filename("WLM-UA", 2022, isCurrent = false, outputDir = "")
-      name must_== "WLM-UA-2022-images.csv"
+      name === "WLM-UA-2022-images.csv"
     }
 
     "produce <campaign>-<year>-MM-dd-HHmm.csv for the current year" in {
@@ -83,7 +83,7 @@ class ImageCsvExporterSpec extends Specification {
     "write all 18 expected header columns in the correct order" in {
       val content = exportAndRead(Seq(fullImage), prevContest, isCurrent = false)
       val header = parseCsv(content).head
-      header must_== List(
+      header === List(
         "title", "author", "upload_date", "monument_id", "page_id",
         "width", "height", "size_bytes", "mime", "camera", "exif_date",
         "categories", "special_nominations", "url", "page_url",
@@ -98,19 +98,19 @@ class ImageCsvExporterSpec extends Specification {
       val row    = rows(1)
       def col(name: String) = row(header.indexOf(name))
 
-      col("title")         must_== "File:Test.jpg"
-      col("author")        must_== "AuthorName"
-      col("upload_date")   must_== sampleDate.toString
-      col("monument_id")   must_== "14-101-0001;14-101-0002"
-      col("page_id")       must_== "123456"
-      col("width")         must_== "3000"
-      col("height")        must_== "2000"
-      col("size_bytes")    must_== "1048576"
-      col("mime")          must_== "image/jpeg"
-      col("media_type")    must_== "BITMAP"
-      col("camera")        must_== "Canon EOS 5D"
-      col("url")           must_== "https://upload.wikimedia.org/test.jpg"
-      col("page_url")      must_== "https://commons.wikimedia.org/wiki/File:Test.jpg"
+      col("title")         === "File:Test.jpg"
+      col("author")        === "AuthorName"
+      col("upload_date")   === sampleDate.toString
+      col("monument_id")   === "14-101-0001;14-101-0002"
+      col("page_id")       === "123456"
+      col("width")         === "3000"
+      col("height")        === "2000"
+      col("size_bytes")    === "1048576"
+      col("mime")          === "image/jpeg"
+      col("media_type")    === "BITMAP"
+      col("camera")        === "Canon EOS 5D"
+      col("url")           === "https://upload.wikimedia.org/test.jpg"
+      col("page_url")      === "https://commons.wikimedia.org/wiki/File:Test.jpg"
     }
 
     "serialize exif_date as ISO-8601" in {
@@ -118,7 +118,7 @@ class ImageCsvExporterSpec extends Specification {
       val rows = parseCsv(content)
       val header = rows.head
       val row    = rows(1)
-      row(header.indexOf("exif_date")) must_== "2022-09-15T10:30Z"
+      row(header.indexOf("exif_date")) === "2022-09-15T10:30Z"
     }
 
     "serialize multi-value fields with semicolon separator" in {
@@ -128,9 +128,9 @@ class ImageCsvExporterSpec extends Specification {
       val row    = rows(1)
       def col(name: String) = row(header.indexOf(name))
 
-      col("monument_id").split(";").toSet must_== Set("14-101-0001", "14-101-0002")
-      col("categories").split(";").toSet  must_== Set("WLM 2022", "Kyiv")
-      col("special_nominations")          must_== "WLM2022-UA-interior"
+      col("monument_id").split(";").toSet === Set("14-101-0001", "14-101-0002")
+      col("categories").split(";").toSet  === Set("WLM 2022", "Kyiv")
+      col("special_nominations")          === "WLM2022-UA-interior"
     }
 
     "serialize missing Optional fields as empty strings" in {
@@ -141,21 +141,21 @@ class ImageCsvExporterSpec extends Specification {
       val row    = rows(1)
       def col(name: String) = row(header.indexOf(name))
 
-      col("author")      must_== ""
-      col("upload_date") must_== ""
-      col("monument_id") must_== ""
-      col("page_id")     must_== ""
-      col("camera")      must_== ""
-      col("exif_date")   must_== ""
-      col("url")         must_== ""
-      col("page_url")    must_== ""
+      col("author")      === ""
+      col("upload_date") === ""
+      col("monument_id") === ""
+      col("page_id")     === ""
+      col("camera")      === ""
+      col("exif_date")   === ""
+      col("url")         === ""
+      col("page_url")    === ""
     }
 
     "create the output directory when it does not exist yet" in {
       val base = Files.createTempDirectory("image-csv-mkdir")
       val dir  = base.resolve("nested").resolve("csv-cache")
       val imageDb = new ImageDB(prevContest, Seq(fullImage), None)
-      ImageCsvExporter.export(imageDb, prevContest.campaign, isCurrent = false, dir.toString)
+      ImageCsvExporter.`export`(imageDb, prevContest.campaign, isCurrent = false, dir.toString)
       Files.exists(java.nio.file.Paths.get(
         ImageCsvExporter.filename(prevContest.campaign, prevContest.year, isCurrent = false, dir.toString)
       )) must beTrue
@@ -168,7 +168,7 @@ class ImageCsvExporterSpec extends Specification {
       val futures = years.map { y =>
         scala.concurrent.Future {
           val c = Contest.WLMUkraine(y)
-          ImageCsvExporter.export(
+          ImageCsvExporter.`export`(
             new ImageDB(c, Seq(fullImage.copy(pageId = Some(y.toLong))), None),
             c.campaign, isCurrent = false, dir.toString
           )
@@ -188,7 +188,7 @@ class ImageCsvExporterSpec extends Specification {
     "write no file when images is empty" in {
       val dir = Files.createTempDirectory("image-csv-empty")
       val imageDb = new ImageDB(prevContest, Seq.empty, None)
-      ImageCsvExporter.export(imageDb, "WLM-UA", isCurrent = false, outputDir = dir.toString)
+      ImageCsvExporter.`export`(imageDb, "WLM-UA", isCurrent = false, outputDir = dir.toString)
       val files = Option(dir.toFile.listFiles()).getOrElse(Array.empty)
       files must beEmpty
     }

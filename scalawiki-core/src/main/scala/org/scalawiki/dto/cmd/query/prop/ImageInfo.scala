@@ -176,7 +176,7 @@ package iiprop {
       BitDepth
     )
     val argsByName: Map[String, IiPropArg] =
-      args.groupBy(_.name).mapValues(_.head).toMap
+      args.groupBy(_.name).view.mapValues(_.head).toMap
 
     def byNames(names: Seq[String]): Seq[IiPropArg] = {
       names.flatMap(argsByName.get)

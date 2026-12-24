@@ -88,7 +88,7 @@ case class Monument(
     val longest = names.map(_.length).max
 
     val namesMapPadded =
-      if (pad) namesMap.mapValues(_.padTo(longest, ' ')) else namesMap
+      if (pad) namesMap.view.mapValues(_.padTo(longest, ' ')) else namesMap
 
     val params =
       namesMapPadded.toSeq.map { case (englName, mappedName) =>

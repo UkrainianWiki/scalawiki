@@ -5,7 +5,7 @@ case class IpContributor(
     editCount: Option[Long] = None,
     blocked: Option[Boolean] = None
 ) extends Contributor {
-  override def name = Some(ip)
+  override def name: Some[String] = Some(ip)
   override def id: Option[Long] = None
 
 }

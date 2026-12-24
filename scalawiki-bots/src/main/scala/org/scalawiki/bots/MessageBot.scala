@@ -118,7 +118,7 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
 
 object MessageBot {
 
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     val conf = ConfigFactory.load("flashmob.conf")
 
     new MessageBot(conf).run()

@@ -11,7 +11,7 @@ class AsyncGateSpec extends Specification {
       val gate = new AsyncGate(1)
       Await.result(gate.submit[Int](throw new RuntimeException("start failed")), 5.seconds) must
         throwA[RuntimeException]("start failed")
-      Await.result(gate.submit(Future.successful(42)), 5.seconds) must_== 42
+      Await.result(gate.submit(Future.successful(42)), 5.seconds) === 42
     }
   }
 }

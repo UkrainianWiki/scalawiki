@@ -126,7 +126,7 @@ class MonumentSpec extends Specification {
 
       val longest = WleUa.namesMap.values.map(_.length).max
 
-      val names = WleUa.namesMap.mapValues(_.padTo(longest, ' '))
+      val names = WleUa.namesMap.view.mapValues(_.padTo(longest, ' '))
       val keys = names.filterKeys(
         Set("ID", "name", "year", "description", "photo", "gallery").contains
       )
@@ -156,7 +156,7 @@ class MonumentSpec extends Specification {
 
       val longest = WleUa.namesMap.values.map(_.length).max
 
-      val names = WleUa.namesMap.mapValues(_.padTo(longest, ' '))
+      val names = WleUa.namesMap.view.mapValues(_.padTo(longest, ' '))
       val keys = names.filterKeys(
         Set("ID", "name", "year", "description", "photo", "gallery").contains
       )
@@ -194,7 +194,7 @@ class MonumentSpec extends Specification {
 
       val longest = WlmUa.namesMap.values.map(_.length).max
 
-      val names = WlmUa.namesMap.mapValues(_.padTo(longest, ' '))
+      val names = WlmUa.namesMap.view.mapValues(_.padTo(longest, ' '))
       val text = m.asWiki()
       val lines = text.split("\\n", -1).toSeq
 
@@ -216,7 +216,7 @@ class MonumentSpec extends Specification {
         s"}}",
         ""
       )
-      lines should_=== expected
+      lines === expected
     }
 
   }

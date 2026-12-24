@@ -14,16 +14,16 @@ class AtomicFileSpec extends Specification {
         Files.write(temporary, "partial replacement".getBytes(UTF_8))
         throw new RuntimeException("disk full")
       } must throwA[RuntimeException]("disk full")
-      new String(Files.readAllBytes(cache), UTF_8) must_== "previous complete cache"
+      new String(Files.readAllBytes(cache), UTF_8) === "previous complete cache"
       val files = Files.list(dir)
-      try files.count() must_== 1L finally files.close()
+      try files.count() === 1L finally files.close()
     }
 
     "replace the complete file on success" in {
       val cache = Files.createTempDirectory("atomic-cache").resolve("images.csv")
       Files.write(cache, "old".getBytes(UTF_8))
       AtomicFile.write(cache)(p => { Files.write(p, "complete replacement".getBytes(UTF_8)); () })
-      new String(Files.readAllBytes(cache), UTF_8) must_== "complete replacement"
+      new String(Files.readAllBytes(cache), UTF_8) === "complete replacement"
     }
   }
 }
