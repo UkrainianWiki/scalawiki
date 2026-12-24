@@ -52,8 +52,9 @@
 # --dry-run nothing is published and no account is used.
 #
 # TEST ONLY: COMPARE_RUN_STATS_OVERRIDE={script} copies that script into each run folder
-# in place of run-stats.sh (and of --old-run-stats' file), so test_compare_runs.py can run this without java or a wiki.
-# Never set it for a real comparison; the report says when it was set.
+# in place of run-stats.sh (and of --old-run-stats' file), so test_compare_runs.py can run
+# this without java or a wiki. Never set it for a real comparison; the report says when it
+# was set.
 #
 set -euo pipefail
 
