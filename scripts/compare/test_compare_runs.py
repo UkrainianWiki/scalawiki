@@ -61,9 +61,11 @@ class CompareRunsTest(unittest.TestCase):
             f.write(text)
         return path
 
-    def compare(self, old_jar, new_jar, *extra):
+    def compare(self, old_jar, new_jar, *extra, override=True):
         env = dict(os.environ)
-        env["COMPARE_RUN_STATS_OVERRIDE"] = self.fake
+        env.pop("COMPARE_RUN_STATS_OVERRIDE", None)
+        if override:
+            env["COMPARE_RUN_STATS_OVERRIDE"] = self.fake
         # must never reach a run (the script unsets them); not a real credential
         env["SCALAWIKI_LOGIN"] = "unused"
         env["SCALAWIKI_PASSWORD"] = "unused"
@@ -153,7 +155,8 @@ class CompareRunsTest(unittest.TestCase):
         home = os.path.join(self.tmp, name)
         os.makedirs(os.path.join(home, "bin"))
         java = self.write(os.path.join(name, "bin", "java"),
-                          f"#!/bin/sh\necho 'openjdk version \"{name}\"' >&2\n")
+                          f"#!/bin/sh\necho 'openjdk version \"{name}\"' >&2\n"
+                          '[ "$1" = -version ]\n')
         os.chmod(java, 0o755)
         return home
 
@@ -201,6 +204,51 @@ class CompareRunsTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, (option, home, result.stderr))
                 self.assertIn(option, result.stderr)
                 self.assertFalse(os.path.exists(self.out), (option, home))
+
+    def launchers(self, side):
+        """The run-stats.sh of the side's warm-up run and of its three measured runs."""
+        folders = [os.path.join(self.out, "warm", f"{side}-1")]
+        folders += [self.run_folder(side, n) for n in (1, 2, 3)]
+        texts = []
+        for folder in folders:
+            with open(os.path.join(folder, "run-stats.sh"), encoding="utf-8") as f:
+                texts.append(f.read())
+        return texts
+
+    def test_old_side_launcher(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        old_text = FAKE_RUN_STATS + "# the old side's launcher\n"
+        launcher = self.write("old-run-stats.sh", old_text)
+        # no override: the new side runs the repository's run-stats.sh, so its java is
+        # a fake that only answers -version (and the new runs fail)
+        new_home = self.fake_jdk("21")
+        result, report = self.compare(old, new, "--old-run-stats", launcher,
+                                      "--new-java", new_home, override=False)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr + report)
+        self.assertIn("- old run-stats.sh: `old-run-stats.sh`", report)
+        with open(os.path.join(HERE, "..", "..", "run-stats.sh"), encoding="utf-8") as f:
+            repository_text = f.read()
+        self.assertEqual(self.launchers("old"), [old_text] * 4)
+        self.assertEqual(self.launchers("new"), [repository_text] * 4)
+
+    def test_override_wins_over_the_old_side_launcher(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        launcher = self.write("old-run-stats.sh", "#!/bin/sh\nexit 1\n")
+        result, report = self.compare(old, new, "--old-run-stats", launcher)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        self.assertEqual(self.launchers("old"), [FAKE_RUN_STATS] * 4)
+        self.assertEqual(self.launchers("new"), [FAKE_RUN_STATS] * 4)
+
+    def test_old_side_launcher_that_is_no_file_stops_before_any_run(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        for launcher in (os.path.join(self.tmp, "absent"), self.cache):
+            result, _ = self.compare(old, new, "--old-run-stats", launcher)
+            self.assertEqual(result.returncode, 2, (launcher, result.stderr))
+            self.assertIn("--old-run-stats", result.stderr)
+            self.assertFalse(os.path.exists(self.out), launcher)
 
     def test_failed_new_run(self):
         old = self.write("old.jar", "exit=0\npage=same text\n")

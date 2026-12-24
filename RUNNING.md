@@ -327,7 +327,7 @@ scripts/compare/compare-runs.sh --old old.jar --new new.jar \
   --cache /path/to/csv-cache-copy --out /path/to/compare-out \
   [--scenarios cached,resync,fresh,wle] [--wle-year 2025] [--allow-extra uk.wikipedia.org=1] \
   [--http-cache /path/to/http-cache-copy] [--cache-removed] \
-  [--old-java /path/to/jdk] [--new-java /path/to/jdk]
+  [--old-java /path/to/jdk] [--new-java /path/to/jdk] [--old-run-stats /path/to/run-stats.sh]
 ```
 
 `--old-java` and `--new-java` run a side on a JDK of its own (to measure a JDK
@@ -335,9 +335,13 @@ upgrade, or to compare jars built for different Java versions): every run of
 that side, the warm-up included, gets that `JAVA_HOME`. A side without the
 option runs with `JAVA_HOME` unset, on the `java` from `PATH`. A directory
 without an executable `bin/java` stops the script before any run (exit status
-2). The report names each side's Java. `run-stats.sh` needs Java 21+, so a side
-on an older JDK, such as 0.7.0 on Java 17, needs a checkout whose
-`run-stats.sh` accepts it.
+2). The report names each side's Java.
+
+`--old-run-stats` gives the old side's runs, the warm-up included, another
+`run-stats.sh` (the default is the repository's, which needs Java 21+). An older
+jar on an older JDK needs the launcher of its release, such as for 0.7.0 on
+Java 17: `git show 0.7.0:run-stats.sh > run-stats-0.7.0.sh`. A value that is not
+a file stops the script before any run (exit status 2).
 
 Each run gets a fresh folder `{out}/{scenario}/{old|new}-{n}/` with copies of
 `wlx-daily.sh`, `wlx-resync.sh` and `run-stats.sh`, its own copy of `--cache`
@@ -389,8 +393,8 @@ Budgets: max after GC and maximum RSS at most 5 % above the old jar
 the request cache), the old jar's cache hits at that wiki. A difference under 1 s or 10 MB is never over
 budget. A run that exited non-zero, ran out of memory or wrote no `Memory:`
 line is reported as failed, never as numbers. Exit status: 0 within budget,
-1 if a run failed, 2 if over budget or for a bad `--old-java` or `--new-java`
-(64 for another wrong command line).
+1 if a run failed, 2 if over budget or for a bad `--old-java`, `--new-java` or
+`--old-run-stats` (64 for another wrong command line).
 
 The unit tests (`python3 -I -m unittest discover -s scripts/compare -p
 'test_*.py'`) need no java and no network: they read the sample run folders in

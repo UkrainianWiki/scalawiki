@@ -7,6 +7,7 @@
 #   scripts/compare/compare-runs.sh --old {jar} --new {jar} --cache {csv-cache dir} --out {dir}
 #       [--scenarios cached,resync,fresh,wle] [--wle-year {year}] [--allow-extra {host}={n}]...
 #       [--http-cache {dir}] [--cache-removed] [--old-java {home}] [--new-java {home}]
+#       [--old-run-stats {file}]
 #
 # Scenarios (default: all four, in this order):
 #   cached  wlx-daily.sh --dry-run on a copy of --cache, three runs per jar, old and new
@@ -39,14 +40,19 @@
 # unset, so run-stats.sh takes java from PATH. A {home} without an executable bin/java
 # stops the script before any run, with exit status 2.
 #
+# --old-run-stats gives the old side's runs, the warm-up included, {file} as their
+# run-stats.sh instead of the repository's: an old jar on a JDK the current run-stats.sh
+# refuses needs the launcher of its own release. A {file} that is not a regular file
+# stops the script before any run, with exit status 2.
+#
 # Exit status: 0 within budget, 1 if a run failed, 2 if over budget (the worst scenario's);
-# 2 also for a bad --old-java or --new-java, before any run.
+# 2 also for a bad --old-java, --new-java or --old-run-stats, before any run.
 #
 # The runs are anonymous: SCALAWIKI_LOGIN and SCALAWIKI_PASSWORD are unset, so with
 # --dry-run nothing is published and no account is used.
 #
 # TEST ONLY: COMPARE_RUN_STATS_OVERRIDE={script} copies that script into each run folder
-# in place of run-stats.sh, so test_compare_runs.py can run this without java or a wiki.
+# in place of run-stats.sh (and of --old-run-stats' file), so test_compare_runs.py can run this without java or a wiki.
 # Never set it for a real comparison; the report says when it was set.
 #
 set -euo pipefail
@@ -57,7 +63,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 
 usage() {
-  sed -n '7,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '7,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 64
 }
 
@@ -67,7 +73,7 @@ fail() {
 }
 
 old_jar="" new_jar="" cache="" out="" http_cache=""
-old_java="" new_java=""
+old_java="" new_java="" old_run_stats=""
 scenarios="cached,resync,fresh,wle"
 wle_year=$(( $(date +%Y) - 1 ))
 allow_extra=()
@@ -80,6 +86,7 @@ while (( $# > 0 )); do
     --http-cache) http_cache="${2:-}"; shift 2 || usage ;;
     --old-java) old_java="${2:-}"; shift 2 || usage ;;
     --new-java) new_java="${2:-}"; shift 2 || usage ;;
+    --old-run-stats) old_run_stats="${2:-}"; shift 2 || usage ;;
     --out) out="${2:-}"; shift 2 || usage ;;
     --scenarios) scenarios="${2:-}"; shift 2 || usage ;;
     --wle-year) wle_year="${2:-}"; shift 2 || usage ;;
@@ -107,6 +114,13 @@ jdk_home() {
 }
 [[ -z "$old_java" ]] || old_java="$(jdk_home --old-java "$old_java")"
 [[ -z "$new_java" ]] || new_java="$(jdk_home --new-java "$new_java")"
+if [[ -n "$old_run_stats" ]]; then
+  if [[ ! -f "$old_run_stats" ]]; then
+    echo "compare-runs: --old-run-stats: no such file: $old_run_stats" >&2
+    exit 2
+  fi
+  old_run_stats="$(realpath "$old_run_stats")"
+fi
 [[ "$wle_year" =~ ^[0-9]{4}$ ]] || fail "--wle-year: not a year: $wle_year"
 if [[ -e "$out" ]] && [[ -n "$(ls -A "$out")" ]]; then
   fail "--out: $out exists and is not empty"
@@ -156,6 +170,9 @@ jar_line() {
       echo "- $side java: $(java -version 2>&1 | head -1) (from PATH)"
     fi
   done
+  if [[ -n "$old_run_stats" ]]; then
+    echo "- old run-stats.sh: $(jar_line "$old_run_stats")"
+  fi
   echo "- JVM options: -Xmx1g -XX:+ExitOnOutOfMemoryError, and run-stats.sh's own"
   if [[ -n "$override" ]]; then
     echo
@@ -177,7 +194,9 @@ run_one() {
   if [[ -n "$override" ]]; then
     cp "$override" "$run/run-stats.sh"
   else
-    cp "$repo/run-stats.sh" "$run/run-stats.sh"
+    local launcher="$repo/run-stats.sh"
+    [[ "$side" != old || -z "$old_run_stats" ]] || launcher="$old_run_stats"
+    cp "$launcher" "$run/run-stats.sh"
   fi
   chmod +x "$run/wlx-daily.sh" "$run/wlx-resync.sh" "$run/run-stats.sh"
   mkdir "$run/csv-cache"
