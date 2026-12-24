@@ -9,7 +9,7 @@ import com.typesafe.config.{Config, ConfigFactory}
 import org.scalawiki.MwBot
 import org.scalawiki.bots.FileUtils
 import org.scalawiki.dto.markup.Table
-import org.specs2.mock.Mockito
+import org.mockito.{ArgumentMatchersSugar, IdiomaticMockito}
 import org.specs2.mutable.Specification
 import org.specs2.specification.BeforeEach
 import spray.util.pimpFuture
@@ -18,7 +18,11 @@ import scala.collection.JavaConverters._
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 
-class PereiaslavSpec extends Specification with BeforeEach with Mockito {
+class PereiaslavSpec
+    extends Specification
+    with BeforeEach
+    with IdiomaticMockito
+    with ArgumentMatchersSugar {
 
   var fs: FileSystem = _
   var sep: String = _

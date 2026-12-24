@@ -5,9 +5,9 @@ import org.scalawiki.dto.Image
 import org.scalawiki.wlx.dto._
 import org.scalawiki.wlx.dto.lists.ListConfig._
 import org.scalawiki.wlx.query.{ImageQuery, MonumentQuery}
+import org.mockito.{ArgumentMatchersSugar, IdiomaticMockito}
 import org.specs2.concurrent.ExecutionEnv
 import org.specs2.matcher.FutureMatchers
-import org.specs2.mock.Mockito
 import org.specs2.mutable.Specification
 import spray.util.pimpFuture
 
@@ -16,7 +16,8 @@ import scala.concurrent.duration._
 
 class StatisticsSpec(implicit ee: ExecutionEnv)
     extends Specification
-    with Mockito
+    with IdiomaticMockito
+    with ArgumentMatchersSugar
     with FutureMatchers {
 
   private val contest = Contest.WLEUkraine(2016)

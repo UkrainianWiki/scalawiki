@@ -1,11 +1,10 @@
 package org.scalawiki
 
 import org.scalawiki.util.{HttpStub, MockBotSpec}
-import org.specs2.mock.Mockito
 import org.specs2.mutable.Specification
 import spray.util.pimpFuture
 
-class MwBotSpec extends Specification with MockBotSpec with Mockito {
+class MwBotSpec extends Specification with MockBotSpec {
 
   "get page text" should {
     "return a page text" in {
