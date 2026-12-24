@@ -46,9 +46,9 @@ lazy val commonSettings = Seq(
   organization := "org.scalawiki",
   crossScalaVersions := Seq(Scala213V),
   scalaVersion := crossScalaVersions.value.last,
-  // Java 17 baseline: bytecode (class file 61) and JDK API both limited to 17.
-  scalacOptions := Seq("-release:17"),
-  javacOptions ++= Seq("--release", "17"),
+  // Java 21 baseline: bytecode (class file 65) and JDK API both limited to 21.
+  scalacOptions := Seq("-release:21"),
+  javacOptions ++= Seq("--release", "21"),
 //  conflictManager := ConflictManager.strict,
   licenses += ("Apache-2.0", url("http://opensource.org/licenses/Apache-2.0")),
   Keys.resolvers ++= Dependencies.resolvers,
@@ -62,11 +62,11 @@ lazy val commonSettings = Seq(
   dependencyOverrides ++= Dependencies.overrides,
   initialize := {
     val _ = initialize.value
-    val required = VersionNumber("17")
+    val required = VersionNumber("21")
     val curr = VersionNumber(sys.props("java.specification.version"))
     assert(
       CompatibleJavaVersion(curr, required),
-      s"Java $required or above required, found $curr (${sys.props("java.home")}); set JAVA_HOME to a JDK 17+"
+      s"Java $required or above required, found $curr (${sys.props("java.home")}); set JAVA_HOME to a JDK 21+"
     )
   },
   assembly / assemblyJarName := {
