@@ -6,7 +6,7 @@
 #
 #   scripts/compare/compare-runs.sh --old {jar} --new {jar} --cache {csv-cache dir} --out {dir}
 #       [--scenarios cached,resync,fresh,wle] [--wle-year {year}] [--allow-extra {host}={n}]...
-#       [--http-cache {dir}] [--cache-removed]
+#       [--http-cache {dir}] [--cache-removed] [--old-java {home}] [--new-java {home}]
 #
 # Scenarios (default: all four, in this order):
 #   cached  wlx-daily.sh --dry-run on a copy of --cache, three runs per jar, old and new
@@ -34,7 +34,13 @@
 # and so is --cache-removed (the new jar has no request cache: the old jar's cache hits
 # are allowed as requests).
 #
-# Exit status: 0 within budget, 1 if a run failed, 2 if over budget (the worst scenario's).
+# --old-java and --new-java run one side on a JDK of its own: every run of that side, the
+# warm-up included, gets JAVA_HOME={home}. A side without the option runs with JAVA_HOME
+# unset, so run-stats.sh takes java from PATH. A {home} without an executable bin/java
+# stops the script before any run, with exit status 2.
+#
+# Exit status: 0 within budget, 1 if a run failed, 2 if over budget (the worst scenario's);
+# 2 also for a bad --old-java or --new-java, before any run.
 #
 # The runs are anonymous: SCALAWIKI_LOGIN and SCALAWIKI_PASSWORD are unset, so with
 # --dry-run nothing is published and no account is used.
@@ -61,6 +67,7 @@ fail() {
 }
 
 old_jar="" new_jar="" cache="" out="" http_cache=""
+old_java="" new_java=""
 scenarios="cached,resync,fresh,wle"
 wle_year=$(( $(date +%Y) - 1 ))
 allow_extra=()
@@ -71,6 +78,8 @@ while (( $# > 0 )); do
     --new) new_jar="${2:-}"; shift 2 || usage ;;
     --cache) cache="${2:-}"; shift 2 || usage ;;
     --http-cache) http_cache="${2:-}"; shift 2 || usage ;;
+    --old-java) old_java="${2:-}"; shift 2 || usage ;;
+    --new-java) new_java="${2:-}"; shift 2 || usage ;;
     --out) out="${2:-}"; shift 2 || usage ;;
     --scenarios) scenarios="${2:-}"; shift 2 || usage ;;
     --wle-year) wle_year="${2:-}"; shift 2 || usage ;;
@@ -86,6 +95,18 @@ done
 [[ -f "$new_jar" ]] || fail "--new: no such file: $new_jar"
 [[ -d "$cache" ]] || fail "--cache: no such directory: $cache"
 [[ -z "$http_cache" || -d "$http_cache" ]] || fail "--http-cache: no such directory: $http_cache"
+# The absolute path of a --old-java or --new-java value. run-stats.sh falls back to java
+# from PATH without a bin/java there, which would compare the wrong JDK.
+jdk_home() {
+  local option="$1" home="$2"
+  if [[ ! -d "$home" || ! -x "$home/bin/java" ]]; then
+    echo "compare-runs: $option: no JDK (bin/java) in: $home" >&2
+    exit 2
+  fi
+  realpath -s "$home"
+}
+[[ -z "$old_java" ]] || old_java="$(jdk_home --old-java "$old_java")"
+[[ -z "$new_java" ]] || new_java="$(jdk_home --new-java "$new_java")"
 [[ "$wle_year" =~ ^[0-9]{4}$ ]] || fail "--wle-year: not a year: $wle_year"
 if [[ -e "$out" ]] && [[ -n "$(ls -A "$out")" ]]; then
   fail "--out: $out exists and is not empty"
@@ -127,9 +148,14 @@ jar_line() {
   echo "- new: $(jar_line "$new_jar")"
   echo "- scenarios: ${scenario_list[*]}$( [[ " ${scenario_list[*]} " == *" wle "* ]] && echo " (wle year $wle_year)")"
   echo "- started: $(date -u '+%Y-%m-%d %H:%M UTC'), on $(uname -srm), $(nproc) CPUs"
-  if command -v java >/dev/null; then
-    echo "- java: $(java -version 2>&1 | head -1)"
-  fi
+  for side in old new; do
+    home_var="${side}_java"
+    if [[ -n "${!home_var}" ]]; then
+      echo "- $side java: $("${!home_var}/bin/java" -version 2>&1 | head -1)"
+    elif command -v java >/dev/null; then
+      echo "- $side java: $(java -version 2>&1 | head -1) (from PATH)"
+    fi
+  done
   echo "- JVM options: -Xmx1g -XX:+ExitOnOutOfMemoryError, and run-stats.sh's own"
   if [[ -n "$override" ]]; then
     echo
@@ -143,6 +169,9 @@ run_one() {
   local scenario="$1" side="$2" n="$3" jar="$4"
   local run="$out/$scenario/$side-$n"
   local seed="${http_cache:-$out/warm/$side-1/http-cache}"
+  local home_var="${side}_java"
+  local java_env=(-u JAVA_HOME)
+  [[ -z "${!home_var}" ]] || java_env=(JAVA_HOME="${!home_var}")
   mkdir -p "$run/logs"
   cp "$repo/scripts/server/wlx-daily.sh" "$repo/scripts/server/wlx-resync.sh" "$run/"
   if [[ -n "$override" ]]; then
@@ -178,7 +207,8 @@ run_one() {
   local status=0
   (
     cd "$run"
-    exec env -u SCALAWIKI_LOGIN -u SCALAWIKI_PASSWORD TZ=Europe/Kyiv \
+    # env takes its -u options before the first assignment
+    exec env -u SCALAWIKI_LOGIN -u SCALAWIKI_PASSWORD "${java_env[@]}" TZ=Europe/Kyiv \
       SW_JAR="$jar" JAVA_OPTS="$java_opts" \
       /usr/bin/time -v -o "$run/time.txt" "${cmd[@]}"
   ) > "$run/logs/run-output.txt" 2>&1 || status=$?

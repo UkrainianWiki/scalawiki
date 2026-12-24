@@ -1,7 +1,7 @@
 # Running WLM/WLE statistics without sbt
 
 The stats engine (`org.scalawiki.wlx.stat.Statistics`) can be run from a single
-self-contained fat jar. Only a **JDK/JRE 17+** is required at run time — sbt is
+self-contained fat jar. Only a **JDK/JRE 21+** is required at run time — sbt is
 needed once to build the jar, and never again unless the code changes.
 
 ## 1. Build the fat jar (once, needs sbt)
@@ -47,8 +47,8 @@ java \
 ```
 
 No `--add-exports` / `--add-opens` flags are needed — the engine runs on any
-JDK 17+ (including 21) out of the box. Java 17 is the minimum: the classes
-are compiled for Java 17 (class file version 61), so an older JVM refuses the
+JDK 21+ out of the box. Java 21 is the minimum: the classes
+are compiled for Java 21 (class file version 65), so an older JVM refuses the
 jar with `UnsupportedClassVersionError`.
 
 ## Console output and logs
@@ -173,7 +173,7 @@ csv-cache/wlm-ua-monuments.csv     # every parsed monument + its source page's l
 
 | var         | meaning                                                        |
 |-------------|---------------------------------------------------------------|
-| `JAVA_HOME` | JDK to use (must be 17+); otherwise `java` from `PATH`         |
+| `JAVA_HOME` | JDK to use (must be 21+); otherwise `java` from `PATH`         |
 | `SW_JAR`    | explicit path to the fat jar (skips autodiscovery and build)  |
 | `JAVA_OPTS` | extra JVM options, e.g. `JAVA_OPTS="-Xmx6g"`                   |
 
@@ -326,8 +326,18 @@ dry-run output, the caches, the time, the memory and the API requests.
 scripts/compare/compare-runs.sh --old old.jar --new new.jar \
   --cache /path/to/csv-cache-copy --out /path/to/compare-out \
   [--scenarios cached,resync,fresh,wle] [--wle-year 2025] [--allow-extra uk.wikipedia.org=1] \
-  [--http-cache /path/to/http-cache-copy] [--cache-removed]
+  [--http-cache /path/to/http-cache-copy] [--cache-removed] \
+  [--old-java /path/to/jdk] [--new-java /path/to/jdk]
 ```
+
+`--old-java` and `--new-java` run a side on a JDK of its own (to measure a JDK
+upgrade, or to compare jars built for different Java versions): every run of
+that side, the warm-up included, gets that `JAVA_HOME`. A side without the
+option runs with `JAVA_HOME` unset, on the `java` from `PATH`. A directory
+without an executable `bin/java` stops the script before any run (exit status
+2). The report names each side's Java. `run-stats.sh` needs Java 21+, so a side
+on an older JDK, such as 0.7.0 on Java 17, needs a checkout whose
+`run-stats.sh` accepts it.
 
 Each run gets a fresh folder `{out}/{scenario}/{old|new}-{n}/` with copies of
 `wlx-daily.sh`, `wlx-resync.sh` and `run-stats.sh`, its own copy of `--cache`
@@ -379,7 +389,8 @@ Budgets: max after GC and maximum RSS at most 5 % above the old jar
 the request cache), the old jar's cache hits at that wiki. A difference under 1 s or 10 MB is never over
 budget. A run that exited non-zero, ran out of memory or wrote no `Memory:`
 line is reported as failed, never as numbers. Exit status: 0 within budget,
-1 if a run failed, 2 if over budget (64 for a wrong command line).
+1 if a run failed, 2 if over budget or for a bad `--old-java` or `--new-java`
+(64 for another wrong command line).
 
 The unit tests (`python3 -I -m unittest discover -s scripts/compare -p
 'test_*.py'`) need no java and no network: they read the sample run folders in

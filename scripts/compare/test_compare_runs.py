@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "compare-runs.sh")
@@ -20,6 +21,7 @@ jar_exit=$(sed -n 's/^exit=//p' "$SW_JAR")
 page=$(sed -n 's/^page=//p' "$SW_JAR")
 printf '%s\n' "$@" > args.txt
 printf '%s\n' "$JAVA_OPTS" > java-opts.txt
+printf '%s\n' "${JAVA_HOME:-none}" > java-home.txt
 if [[ -n "${SCALAWIKI_LOGIN:-}${SCALAWIKI_PASSWORD:-}" ]]; then touch credentials-seen; fi
 mkdir -p logs dry-run/uk.wikipedia.org
 {
@@ -146,6 +148,59 @@ class CompareRunsTest(unittest.TestCase):
         with open(os.path.join(given, "entries.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read().count("entry"), 3)
         self.assertIn("a copy of the given http-cache/", report)
+
+    def fake_jdk(self, name):
+        home = os.path.join(self.tmp, name)
+        os.makedirs(os.path.join(home, "bin"))
+        java = self.write(os.path.join(name, "bin", "java"),
+                          f"#!/bin/sh\necho 'openjdk version \"{name}\"' >&2\n")
+        os.chmod(java, 0o755)
+        return home
+
+    def java_homes(self, side):
+        folders = [os.path.join(self.out, "warm", f"{side}-1")]
+        folders += [self.run_folder(side, n) for n in (1, 2, 3)]
+        homes = []
+        for folder in folders:
+            with open(os.path.join(folder, "java-home.txt"), encoding="utf-8") as f:
+                homes.append(f.read().strip())
+        return homes
+
+    def test_per_side_java_home(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        old_home = self.fake_jdk("jdk-old")
+        new_home = self.fake_jdk("jdk-new")
+        result, report = self.compare(old, new, "--old-java", old_home, "--new-java", new_home)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        # the warm-up run and the three measured ones of each side
+        self.assertEqual(self.java_homes("old"), [old_home] * 4)
+        self.assertEqual(self.java_homes("new"), [new_home] * 4)
+        self.assertIn('- old java: openjdk version "jdk-old"', report)
+        self.assertIn('- new java: openjdk version "jdk-new"', report)
+
+    def test_without_java_options_java_home_is_unset(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        with mock.patch.dict(os.environ, {"JAVA_HOME": self.fake_jdk("jdk-env")}):
+            result, report = self.compare(old, new)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        self.assertEqual(self.java_homes("old"), ["none"] * 4)
+        self.assertEqual(self.java_homes("new"), ["none"] * 4)
+
+    def test_java_home_that_is_no_jdk_stops_before_any_run(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        empty = os.path.join(self.tmp, "no-jdk")
+        os.makedirs(empty)
+        # not a directory, and a directory without bin/java (run-stats.sh would
+        # fall back to java from PATH)
+        for option in ("--old-java", "--new-java"):
+            for home in (os.path.join(self.tmp, "absent"), old, empty):
+                result, _ = self.compare(old, new, option, home)
+                self.assertEqual(result.returncode, 2, (option, home, result.stderr))
+                self.assertIn(option, result.stderr)
+                self.assertFalse(os.path.exists(self.out), (option, home))
 
     def test_failed_new_run(self):
         old = self.write("old.jar", "exit=0\npage=same text\n")
