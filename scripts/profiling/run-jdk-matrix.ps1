@@ -8,7 +8,7 @@
   "Memory:" line in each run.err, the loaded-histo.txt class histograms, and stringdedup.log.
 
 .EXAMPLE
-  scripts\profiling\run-jdk-matrix.ps1 -Jdks 'C:\Program Files\Eclipse Adoptium\jdk-17.0.9.9-hotspot','C:\Program Files\Eclipse Adoptium\jdk-21.0.0.35-hotspot'
+  scripts\profiling\run-jdk-matrix.ps1 -Jdks 'C:\Program Files\Eclipse Adoptium\jdk-21.0.0.35-hotspot'
 #>
 param(
   [string[]] $Jdks = @($env:JAVA_HOME),

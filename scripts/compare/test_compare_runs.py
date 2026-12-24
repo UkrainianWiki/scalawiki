@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "compare-runs.sh")
@@ -23,6 +24,7 @@ if [[ -n "$warm_exit" && "$PWD" == */warm/* ]]; then jar_exit="$warm_exit"; oom=
 page=$(sed -n 's/^page=//p' "$SW_JAR")
 printf '%s\n' "$@" > args.txt
 printf '%s\n' "$JAVA_OPTS" > java-opts.txt
+printf '%s\n' "${JAVA_HOME:-none}" > java-home.txt
 if [[ -n "${SCALAWIKI_LOGIN:-}${SCALAWIKI_PASSWORD:-}" ]]; then touch credentials-seen; fi
 mkdir -p logs dry-run/uk.wikipedia.org
 {
@@ -64,9 +66,11 @@ class CompareRunsTest(unittest.TestCase):
             f.write(text)
         return path
 
-    def compare(self, old_jar, new_jar, *extra):
+    def compare(self, old_jar, new_jar, *extra, override=True):
         env = dict(os.environ)
-        env["COMPARE_RUN_STATS_OVERRIDE"] = self.fake
+        env.pop("COMPARE_RUN_STATS_OVERRIDE", None)
+        if override:
+            env["COMPARE_RUN_STATS_OVERRIDE"] = self.fake
         # must never reach a run (the script unsets them); not a real credential
         env["SCALAWIKI_LOGIN"] = "unused"
         env["SCALAWIKI_PASSWORD"] = "unused"
@@ -151,6 +155,129 @@ class CompareRunsTest(unittest.TestCase):
         with open(os.path.join(given, "entries.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read().count("entry"), 3)
         self.assertIn("a copy of the given http-cache/", report)
+
+    def fake_jdk(self, name):
+        home = os.path.join(self.tmp, name)
+        os.makedirs(os.path.join(home, "bin"))
+        java = self.write(os.path.join(name, "bin", "java"),
+                          f"#!/bin/sh\necho 'openjdk version \"{name}\"' >&2\n"
+                          '[ "$1" = -version ]\n')
+        os.chmod(java, 0o755)
+        return home
+
+    def java_homes(self, side):
+        folders = [os.path.join(self.out, "warm", f"{side}-1")]
+        folders += [self.run_folder(side, n) for n in (1, 2, 3)]
+        homes = []
+        for folder in folders:
+            with open(os.path.join(folder, "java-home.txt"), encoding="utf-8") as f:
+                homes.append(f.read().strip())
+        return homes
+
+    def test_per_side_java_home(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        old_home = self.fake_jdk("jdk-old")
+        new_home = self.fake_jdk("jdk-new")
+        result, report = self.compare(old, new, "--old-java", old_home, "--new-java", new_home)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        # the warm-up run and the three measured ones of each side
+        self.assertEqual(self.java_homes("old"), [old_home] * 4)
+        self.assertEqual(self.java_homes("new"), [new_home] * 4)
+        self.assertIn('- old java: openjdk version "jdk-old"', report)
+        self.assertIn('- new java: openjdk version "jdk-new"', report)
+
+    def test_without_java_options_java_home_is_unset(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        with mock.patch.dict(os.environ, {"JAVA_HOME": self.fake_jdk("jdk-env")}):
+            result, report = self.compare(old, new)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        self.assertEqual(self.java_homes("old"), ["none"] * 4)
+        self.assertEqual(self.java_homes("new"), ["none"] * 4)
+
+    def test_java_home_that_is_no_jdk_stops_before_any_run(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        empty = os.path.join(self.tmp, "no-jdk")
+        os.makedirs(empty)
+        # not a directory, and a directory without bin/java (run-stats.sh would
+        # fall back to java from PATH)
+        for option in ("--old-java", "--new-java"):
+            for home in (os.path.join(self.tmp, "absent"), old, empty):
+                result, _ = self.compare(old, new, option, home)
+                self.assertEqual(result.returncode, 2, (option, home, result.stderr))
+                self.assertIn(option, result.stderr)
+                self.assertFalse(os.path.exists(self.out), (option, home))
+
+    def test_java_home_through_a_link_and_dot_dot_is_the_validated_one(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        # logical/link points to physical/child, so logical/link/../jdk is physical/jdk;
+        # dropping the .. without resolving the link would give logical/jdk instead
+        physical_jdk = self.fake_jdk(os.path.join("physical", "jdk"))
+        os.makedirs(os.path.join(self.tmp, "physical", "child"))
+        self.fake_jdk(os.path.join("logical", "jdk"))
+        os.symlink(os.path.join(self.tmp, "physical", "child"),
+                   os.path.join(self.tmp, "logical", "link"))
+        home = os.path.join(self.tmp, "logical", "link", "..", "jdk")
+        result, report = self.compare(old, new, "--old-java", home)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        self.assertEqual(self.java_homes("old"), [os.path.realpath(physical_jdk)] * 4)
+
+    def test_empty_option_value_stops_before_any_run(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        for option in ("--old-java", "--new-java", "--old-run-stats"):
+            result, _ = self.compare(old, new, option, "")
+            self.assertEqual(result.returncode, 2, (option, result.stderr))
+            self.assertIn(option, result.stderr)
+            self.assertFalse(os.path.exists(self.out), option)
+
+    def launchers(self, side):
+        """The run-stats.sh of the side's warm-up run and of its three measured runs."""
+        folders = [os.path.join(self.out, "warm", f"{side}-1")]
+        folders += [self.run_folder(side, n) for n in (1, 2, 3)]
+        texts = []
+        for folder in folders:
+            with open(os.path.join(folder, "run-stats.sh"), encoding="utf-8") as f:
+                texts.append(f.read())
+        return texts
+
+    def test_old_side_launcher(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        old_text = FAKE_RUN_STATS + "# the old side's launcher\n"
+        launcher = self.write("old-run-stats.sh", old_text)
+        # no override: the new side runs the repository's run-stats.sh, so its java is
+        # a fake that only answers -version (and the new runs fail)
+        new_home = self.fake_jdk("21")
+        result, report = self.compare(old, new, "--old-run-stats", launcher,
+                                      "--new-java", new_home, override=False)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr + report)
+        self.assertIn("- old run-stats.sh: `old-run-stats.sh`", report)
+        with open(os.path.join(HERE, "..", "..", "run-stats.sh"), encoding="utf-8") as f:
+            repository_text = f.read()
+        self.assertEqual(self.launchers("old"), [old_text] * 4)
+        self.assertEqual(self.launchers("new"), [repository_text] * 4)
+
+    def test_override_wins_over_the_old_side_launcher(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        launcher = self.write("old-run-stats.sh", "#!/bin/sh\nexit 1\n")
+        result, report = self.compare(old, new, "--old-run-stats", launcher)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr + report)
+        self.assertEqual(self.launchers("old"), [FAKE_RUN_STATS] * 4)
+        self.assertEqual(self.launchers("new"), [FAKE_RUN_STATS] * 4)
+
+    def test_old_side_launcher_that_is_no_file_stops_before_any_run(self):
+        old = self.write("old.jar", "exit=0\npage=same text\n")
+        new = self.write("new.jar", "exit=0\npage=same text\n")
+        for launcher in (os.path.join(self.tmp, "absent"), self.cache):
+            result, _ = self.compare(old, new, "--old-run-stats", launcher)
+            self.assertEqual(result.returncode, 2, (launcher, result.stderr))
+            self.assertIn("--old-run-stats", result.stderr)
+            self.assertFalse(os.path.exists(self.out), launcher)
 
     def test_failed_new_run(self):
         old = self.write("old.jar", "exit=0\npage=same text\n")

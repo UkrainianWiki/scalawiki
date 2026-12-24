@@ -8,9 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Java 17 is the baseline (build.sbt compiles with -release:17);
-        # 21 checks the next LTS.
-        java: [17, 21]
+        # Java 21 is the baseline (build.sbt compiles with -release:21).
+        java: [21]
     name: test (JDK ${{ matrix.java }})
     steps:
       # Actions by commit SHA, the release tag in the comment.
