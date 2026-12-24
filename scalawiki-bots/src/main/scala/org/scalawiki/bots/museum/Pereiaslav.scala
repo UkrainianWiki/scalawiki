@@ -5,7 +5,6 @@ import java.nio.file.{FileSystem, FileSystems}
 import better.files.File.Order
 import better.files.{File => SFile}
 import com.typesafe.config.{Config, ConfigFactory}
-import net.ceedubs.ficus.Ficus._
 import org.scalawiki.MwBot
 import org.scalawiki.bots.FileUtils._
 import org.scalawiki.dto.Site
@@ -29,7 +28,7 @@ class Pereiaslav(conf: Config, fs: FileSystem = FileSystems.getDefault) {
 
   val wlmPage = conf.getString("wlm-page")
 
-  val convertDocs = conf.getOrElse[Boolean]("convert-docs", false)
+  val convertDocs = conf.hasPath("convert-docs") && conf.getBoolean("convert-docs")
 
   val sep = fs.getSeparator
 

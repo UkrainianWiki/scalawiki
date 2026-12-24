@@ -55,11 +55,19 @@ lazy val commonSettings = Seq(
   libraryDependencies ++= Seq(
     Library.Specs2.core % Test,
     Library.Specs2.matcherExtra % Test,
-    Library.Specs2.mock % Test,
     "com.google.jimfs" % "jimfs" % JimFsV % Test,
+    "org.mockito" %% "mockito-scala" % MockitoScalaV % Test,
     "org.mock-server" % "mockserver-netty" % MockServerV % Test
   ),
   dependencyOverrides ++= Dependencies.overrides,
+  // Mockito's agent, given to the forked test JVM at start: attaching it at run time is deprecated.
+  // The JVM reads what follows the first `=` of -javaagent as the agent's options, so a jar whose
+  // path holds one is left to Mockito's own attach (a warning on JDK 21) rather than break the JVM.
+  Test / javaOptions ++= (Test / dependencyClasspath).value
+    .filter(_.get(moduleID.key).exists(m => m.organization == "org.mockito" && m.name == "mockito-core"))
+    .map(_.data.getAbsolutePath)
+    .filterNot(_.contains('='))
+    .map(path => s"-javaagent:$path"),
   initialize := {
     val _ = initialize.value
     val required = VersionNumber("21")
@@ -105,8 +113,6 @@ lazy val core = Project("scalawiki-core", file("scalawiki-core"))
       Library.Pekko.httpCaching,
       Library.Play.json,
       "com.typesafe" % "config" % TypesafeConfigV,
-      "com.iheart" %% "ficus" % FicusV,
-      "jp.ne.opt" %% "chronoscala" % ChronoScalaV,
       "ch.qos.logback" % "logback-classic" % LogbackClassicV,
       "org.sweble.wikitext" % "swc-engine" % SwcEngineV exclude (
         "org.jsoup",

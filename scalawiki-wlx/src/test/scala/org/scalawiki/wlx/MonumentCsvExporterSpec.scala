@@ -2,14 +2,17 @@ package org.scalawiki.wlx
 
 import com.github.tototoshi.csv.CSVReader
 import org.scalawiki.wlx.query.MonumentQuery
-import org.specs2.mock.Mockito
+import org.mockito.{ArgumentMatchersSugar, IdiomaticMockito}
 import org.specs2.mutable.Specification
 
 import java.io.StringReader
 import java.nio.file.Files
 import scala.concurrent.Future
 
-class MonumentCsvExporterSpec extends Specification with Mockito {
+class MonumentCsvExporterSpec
+    extends Specification
+    with IdiomaticMockito
+    with ArgumentMatchersSugar {
 
   // Real mapping from ua_uk.json
   lazy val realMapping: UaUkMapping =

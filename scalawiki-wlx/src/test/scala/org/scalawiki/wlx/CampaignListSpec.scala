@@ -8,14 +8,18 @@ import org.scalawiki.dto.cmd.query.list._
 import org.scalawiki.util.{HttpStub, MockBotSpec}
 import org.scalawiki.util.TestUtils.resourceAsString
 import org.scalawiki.wlx.dto.{ContestType, HasImagesCategory}
-import org.specs2.mock.Mockito
+import org.mockito.{ArgumentMatchersSugar, IdiomaticMockito}
 import org.specs2.mutable.Specification
 import spray.util.pimpFuture
 
 import scala.concurrent.Future
 import scala.concurrent.ExecutionContext.Implicits.global
 
-class CampaignListSpec extends Specification with MockBotSpec with Mockito {
+class CampaignListSpec
+    extends Specification
+    with MockBotSpec
+    with IdiomaticMockito
+    with ArgumentMatchersSugar {
 
   implicit def titleToHasImages(title: String): HasImagesCategory =
     new HasImagesCategory {

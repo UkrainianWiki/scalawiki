@@ -1,7 +1,6 @@
 package org.scalawiki.bots.museum
 
 import com.typesafe.config.ConfigFactory
-import net.ceedubs.ficus.FicusConfig
 import org.specs2.mutable.Specification
 
 class EntrySpec extends Specification {
@@ -143,11 +142,9 @@ class EntrySpec extends Specification {
       Entry.fromConfig(entry.toConfig, dir)
 
     "map dir to article" in {
-      import net.ceedubs.ficus.Ficus._
-
-      val cfg: FicusConfig = Entry("dir").toConfig
-      cfg.as[String]("article") === "dir"
-      cfg.as[Seq[String]]("images") === Seq.empty
+      val cfg = Entry("dir").toConfig
+      cfg.getString("article") === "dir"
+      cfg.getStringList("images").isEmpty === true
     }
 
     "map dir" in {

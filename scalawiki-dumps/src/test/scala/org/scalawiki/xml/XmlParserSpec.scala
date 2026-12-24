@@ -1,7 +1,6 @@
 package org.scalawiki.xml
 
 import java.time.ZonedDateTime
-import jp.ne.opt.chronoscala.Imports._
 
 import org.scalawiki.Timestamp
 import org.scalawiki.dto.filter.PageFilter
@@ -160,7 +159,7 @@ class XmlParserSpec extends Specification {
         (
           1345,
           1456,
-          ZonedDateTime.now - 1.month,
+          ZonedDateTime.now.minusMonths(1),
           "user",
           1567,
           "revision comment1",
@@ -263,7 +262,7 @@ class XmlParserSpec extends Specification {
         (
           1345,
           1456,
-          ZonedDateTime.now - 1.month,
+          ZonedDateTime.now.minusMonths(1),
           "user",
           1567,
           "revision comment1",
@@ -283,7 +282,7 @@ class XmlParserSpec extends Specification {
         (
           2345,
           2456,
-          ZonedDateTime.now - 2.month,
+          ZonedDateTime.now.minusMonths(2),
           "user2",
           2567,
           "revision comment2",

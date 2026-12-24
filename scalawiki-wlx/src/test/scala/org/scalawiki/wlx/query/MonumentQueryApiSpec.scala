@@ -2,14 +2,17 @@ package org.scalawiki.wlx.query
 
 import org.scalawiki.wlx.dto.{Contest, ContestType, Country, Monument, UploadConfig}
 import org.scalawiki.wlx.dto.lists.EmptyListConfig
-import org.specs2.mock.Mockito
+import org.mockito.{ArgumentMatchersSugar, IdiomaticMockito}
 import org.specs2.mutable.Specification
 
 import java.time.ZonedDateTime
 import scala.concurrent.{Await, Future}
 import scala.concurrent.duration._
 
-class MonumentQueryApiSpec extends Specification with Mockito {
+class MonumentQueryApiSpec
+    extends Specification
+    with IdiomaticMockito
+    with ArgumentMatchersSugar {
 
   // A minimal concrete MonumentQuery with stub implementations of the abstract methods.
   private class StubMonumentQuery(
