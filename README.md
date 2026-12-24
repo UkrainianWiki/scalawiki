@@ -26,6 +26,7 @@ This library uses [Scala Futures](http://docs.scala-lang.org/overviews/core/futu
 
 | version | Scala | Java | notes |
 |---------|-------|------|-------|
+| `0.8.x` | 3.9 | 21 | The Scala 3 and Java 21 line. Its first tag is `0.8.0-M1`; see the [phase 1 check](docs/migration/perf/phase-1.md). |
 | `0.7.0` | 2.13 | 17 | The last Scala 2.13 and Java 17 release; fixes to this line go to the branch `0.7.x`. Later releases are Scala 3 (JDK 21) and move scalawiki onto [mediawiki4s](https://github.com/UkrainianWiki/mediawiki4s). |
 | `0.7.0-M1` | 2.13 | 17 | The first release published from a tag: the same code as `0.7.0` without this section. |
 
