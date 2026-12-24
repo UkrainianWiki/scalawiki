@@ -77,7 +77,7 @@ class ListUpdaterTask(
 
   val config: WikiConfig = DefaultConfigEnWp.generate
 
-  val titles = pagesToFill(monumentDb)
+  val titles: Set[String] = pagesToFill(monumentDb)
 
   val uploadConfig = monumentDb.contest.uploadConfigs.head
 

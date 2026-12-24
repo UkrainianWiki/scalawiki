@@ -19,24 +19,25 @@ abstract class Compression(val ext: String) {
 }
 
 object Bz2 extends Compression("bz2") {
-  override def inputStream(in: InputStream) = new BZip2CompressorInputStream(in)
+  override def inputStream(in: InputStream): BZip2CompressorInputStream =
+    new BZip2CompressorInputStream(in)
 
-  override def outputStream(out: OutputStream) =
+  override def outputStream(out: OutputStream): BZip2CompressorOutputStream =
     new BZip2CompressorOutputStream(out)
 }
 
 object Gz extends Compression("gz") {
-  override def inputStream(in: InputStream) = new GzipCompressorInputStream(in)
+  override def inputStream(in: InputStream): GzipCompressorInputStream =
+    new GzipCompressorInputStream(in)
 
-  override def outputStream(out: OutputStream) = new GzipCompressorOutputStream(
-    out
-  )
+  override def outputStream(out: OutputStream): GzipCompressorOutputStream =
+    new GzipCompressorOutputStream(out)
 }
 
 object SevenZ extends Compression("7z") {
-  override def inputStream(in: InputStream) = ???
+  override def inputStream(in: InputStream): Nothing = ???
 
-  override def outputStream(out: OutputStream) = ???
+  override def outputStream(out: OutputStream): Nothing = ???
 }
 
 object NoCompression extends Compression("") {

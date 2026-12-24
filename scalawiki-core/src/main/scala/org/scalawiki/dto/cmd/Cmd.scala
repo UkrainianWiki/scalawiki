@@ -32,7 +32,7 @@ abstract class EnumParameter[ARG <: EnumArg[ARG]](
 
   def byPF[T](pf: PartialFunction[EnumArg[ARG], T]) = args.collectFirst(pf)
 
-  override def flatten = Seq(this)
+  override def flatten: Seq[EnumParameter[ARG]] = Seq(this)
 
 }
 

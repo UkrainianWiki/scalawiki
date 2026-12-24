@@ -25,7 +25,7 @@ class PageQueryImplDsl(
 ) extends PageQuery
     with SinglePageQuery {
 
-  override def withContext(context: Map[String, String]) =
+  override def withContext(context: Map[String, String]): PageQueryImplDsl =
     new PageQueryImplDsl(query, bot, context)
 
   override def revisions(
