@@ -42,14 +42,10 @@ ThisBuild / scmInfo := Some(
   ScmInfo(url("https://github.com/UkrainianWiki/scalawiki"), "scm:git:https://github.com/UkrainianWiki/scalawiki.git")
 )
 
-lazy val isScala213 = settingKey[Boolean]("Is the scala version 2.13.")
-
 lazy val commonSettings = Seq(
   organization := "org.scalawiki",
   crossScalaVersions := Seq(Scala213V),
   scalaVersion := crossScalaVersions.value.last,
-  isScala213 := scalaVersion.value.startsWith("2.13."),
-  Global / excludeLintKeys += isScala213,
   // Java 21 baseline: bytecode (class file 65) and JDK API both limited to 21.
   scalacOptions := Seq("-release:21"),
   javacOptions ++= Seq("--release", "21"),
@@ -107,7 +103,7 @@ lazy val core = Project("scalawiki-core", file("scalawiki-core"))
       Library.Pekko.stream,
       Library.Pekko.http,
       Library.Pekko.httpCaching,
-      Library.Play.json(isScala213.value),
+      Library.Play.json,
       "com.typesafe" % "config" % TypesafeConfigV,
       "com.iheart" %% "ficus" % FicusV,
       "jp.ne.opt" %% "chronoscala" % ChronoScalaV,
@@ -141,7 +137,7 @@ lazy val bots = Project("scalawiki-bots", file("scalawiki-bots"))
       Library.Poi.ooxmlFull,
       Library.Poi.poi,
       Library.Poi.converter,
-      Library.Play.twirlApi(isScala213.value),
+      Library.Play.twirlApi,
       "com.github.tototoshi" %% "scala-csv" % ScalaCsvV
     )
   )
@@ -164,7 +160,7 @@ lazy val wlx = Project("scalawiki-wlx", file("scalawiki-wlx"))
   .settings(commonSettings: _*)
   .settings(
     libraryDependencies ++= Seq(
-      "de.sciss" %% "scala-chart" % ScalaChartV,
+      "org.jfree" % "jfreechart" % JFreeChartV,
       "com.github.tototoshi" %% "scala-csv" % ScalaCsvV,
       "me.tongfei" % "progressbar" % ProgressBarV
     ),
