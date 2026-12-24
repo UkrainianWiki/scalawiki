@@ -15,7 +15,7 @@ object Dependencies {
   val MockServerV = "5.15.0"
   val ReactiveStreamsV = "1.0.4"
   val RetryV = "0.3.6"
-  val Scala213V = "2.13.16"
+  val Scala3V = "3.9.0"
   val ScalaCheckV = "1.18.1"
   val ScalaCsvV = "2.0.0"
   val ScalaParserCombinatorsV = "2.4.0"
@@ -47,7 +47,8 @@ object Dependencies {
     Library.Poi.poi,
     Library.Poi.ooxmlFull,
     Library.Jackson.core,
-    Library.Jackson.annotations,
+    // jackson-annotations is not overridden: databind 2.18.2 brings 2.18.2 to the runtime classpath
+    // anyway, and an override would also hold Scala 3's scaladoc (Jackson 3, which needs 2.21) back.
     Library.Jackson.databind,
     "joda-time" % "joda-time" % JodaTimeV,
     "org.slf4j" % "slf4j-api" % Slf4jV,
@@ -113,7 +114,7 @@ object Dependencies {
     }
 
     object Specs2 {
-      val SpecsV = "4.20.9"
+      val SpecsV = "5.11.0"
 
       val core = "org.specs2" %% "specs2-core" % SpecsV
       val matcherExtra = "org.specs2" %% "specs2-matcher-extra" % SpecsV
