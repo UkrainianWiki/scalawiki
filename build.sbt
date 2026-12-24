@@ -61,9 +61,13 @@ lazy val commonSettings = Seq(
   ),
   dependencyOverrides ++= Dependencies.overrides,
   // Mockito's agent, given to the forked test JVM at start: attaching it at run time is deprecated.
+  // The JVM reads what follows the first `=` of -javaagent as the agent's options, so a jar whose
+  // path holds one is left to Mockito's own attach (a warning on JDK 21) rather than break the JVM.
   Test / javaOptions ++= (Test / dependencyClasspath).value
     .filter(_.get(moduleID.key).exists(m => m.organization == "org.mockito" && m.name == "mockito-core"))
-    .map(jar => s"-javaagent:${jar.data.getAbsolutePath}"),
+    .map(_.data.getAbsolutePath)
+    .filterNot(_.contains('='))
+    .map(path => s"-javaagent:$path"),
   initialize := {
     val _ = initialize.value
     val required = VersionNumber("21")
