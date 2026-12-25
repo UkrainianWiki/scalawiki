@@ -4,7 +4,7 @@ import org.scalawiki.dto.Image
 import org.scalawiki.wlx.dto.{Contest, ContestType, Country, Monument}
 import org.scalawiki.wlx.stat.ContestStat
 import org.scalawiki.wlx.stat.rating._
-import org.scalawiki.wlx.stat.reports.{AuthorsStat, MostPopularMonuments}
+import org.scalawiki.wlx.stat.reports.{AuthorsStat, MostPopularMonuments, Output}
 import org.specs2.mutable.Specification
 
 /** A photo may show several monuments: it counts for each of its ids that is in the lists. */
@@ -128,6 +128,30 @@ class SeveralMonumentsPerPhotoSpec extends Specification {
       val perAuthor = NewlyPicturedPerAuthorBonus(contestStat, 10, 5)
       perAuthor.rate(church, "A") === 4.0
       perAuthor.rate(church, "B") === 0.0
+    }
+  }
+
+  "photos of a settlement" should {
+    "count a photo of two monuments there once" in {
+      // both monuments are in Усатове (PerPlaceStat.fallbackMap)
+      val ids = Seq("51-210-0074", "51-210-0075")
+      val db = new ImageDB(
+        contest,
+        Seq(photo(1, "A", ids*), photo(2, "B", ids*), photo(3, "B", ids.head)),
+        new MonumentDB(contest, ids.map(id => Monument(id = id, name = id)))
+      )
+
+      PerPlaceStat(db).imagesPerPlace.values.toSeq === Seq(3)
+    }
+  }
+
+  "gallery of newly pictured monuments" should {
+    "show only the monuments asked for" in {
+      val gallery =
+        Output.galleryByMonumentId(imageDb(photo(1, "A", house, bridge)), monumentDb, Set(house))
+
+      gallery must contain(s"== $house ==")
+      gallery must not(contain(s"== $bridge =="))
     }
   }
 

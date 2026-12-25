@@ -112,10 +112,11 @@ object PerPlaceStat {
       id <- imageDB.ids.toSeq;
       place <- monumentDb.placeByMonumentId.get(id)
     )
-      yield (place -> imageDB.byId(id).size))
+      yield (place -> imageDB.byId(id).map(_.title)))
       .groupBy(_._1)
       .view
-      .mapValues(_.map(_._2).sum)
+      // a photo of several monuments of a place is one photo there
+      .mapValues(_.flatMap(_._2).distinct.size)
 
     PerPlaceStat(imagesPerPlace.toMap, monumentDb.placeByMonumentId)
   }
