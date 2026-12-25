@@ -203,10 +203,13 @@ object Output {
     } else ""
   }
 
-  def galleryByMonumentId(imageDb: ImageDB, monumentDb: MonumentDB): String = {
-    val ids = imageDb.ids.toSeq.sorted
+  def galleryByMonumentId(
+      imageDb: ImageDB,
+      monumentDb: MonumentDB,
+      ids: Set[String]
+  ): String = {
     val galleryById = for {
-      id <- ids
+      id <- imageDb.ids.intersect(ids).toSeq.sorted
       monument <- monumentDb.byId(id)
     } yield {
       val images = imageDb.byId(id).map(_.title).sorted

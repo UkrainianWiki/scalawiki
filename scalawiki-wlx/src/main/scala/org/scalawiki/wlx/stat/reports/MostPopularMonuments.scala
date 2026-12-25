@@ -94,7 +94,10 @@ class MostPopularMonuments(val stat: ContestStat) extends Reporter {
       )
 
       val photosCountTotal = imageDb.imageCountById
-      val authorsCountTotal = imageDb.authorsCountById
+      // a photo may also show monuments of other regions
+      val idsInRegion = imageDb.idsByRegion(regionId)
+      val authorsCountTotal =
+        imageDb.authorsCountById.filter { case (id, _) => idsInRegion.contains(id) }
 
       val topAuthors = topN(5, authorsCountTotal)
 

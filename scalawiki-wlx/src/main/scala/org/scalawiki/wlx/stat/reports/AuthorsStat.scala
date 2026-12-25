@@ -139,7 +139,7 @@ class AuthorsStat(val uploadImages: Boolean = false) {
 
     val sections = byAuthor
       .view.mapValues(images =>
-        monumentDb.fold(images)(db => images.filter(_.monumentId.fold(false)(db.ids.contains)))
+        monumentDb.fold(images)(db => images.filter(_.monumentIds.exists(db.ids.contains)))
       )
       .collect {
         case (user, images) if images.nonEmpty =>

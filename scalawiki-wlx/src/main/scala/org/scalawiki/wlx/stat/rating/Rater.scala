@@ -3,6 +3,7 @@ package org.scalawiki.wlx.stat.rating
 import com.typesafe.config.Config
 import org.scalawiki.dto.Image
 import org.scalawiki.wlx.ImageDB
+import org.scalawiki.wlx.dto.Monument
 import org.scalawiki.wlx.stat.ContestStat
 
 import java.time.LocalDate
@@ -34,7 +35,8 @@ trait Rater {
     rateMonumentIds(
       imageDb._byAuthorAndRegion
         .by(author, regionId)
-        .flatMap(_.monumentId)
+        .flatMap(_.monumentIds)
+        .filter(id => imageDb.containsId(id) && Monument.getRegionId(id) == regionId)
         .toSet,
       author
     )
@@ -42,7 +44,7 @@ trait Rater {
 
   val oldImages = stat.oldImages
 
-  lazy val oldMonumentIds: Set[String] = oldImages.flatMap(_.monumentId).toSet
+  lazy val oldMonumentIds: Set[String] = oldImages.flatMap(_.monumentIds).toSet
 
   /** `oldImages` grouped by the monument they depict. Images without a monument
     * id are dropped. Computed once and shared by the per-monument bonus raters.
@@ -55,8 +57,8 @@ trait Rater {
     */
   lazy val oldImagesByMonumentId: Map[String, Seq[Image]] =
     oldImages.toSeq
-      .filter(_.monumentId.isDefined)
-      .groupBy(_.monumentId.get)
+      .flatMap(image => image.monumentIds.distinct.map(_ -> image))
+      .groupMap(_._1)(_._2)
 
   def withRating: Boolean = true
 

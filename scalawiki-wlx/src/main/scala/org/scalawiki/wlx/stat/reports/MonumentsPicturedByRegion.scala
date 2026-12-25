@@ -184,7 +184,7 @@ class MonumentsPicturedByRegion(
     if (gallery) {
       bot
         .page(newlyPicturedPage)
-        .edit(Output.galleryByMonumentId(newImagesDb, monumentDb))
+        .edit(Output.galleryByMonumentId(newImagesDb, monumentDb, newIds))
     }
 
     val columnData = (Seq(

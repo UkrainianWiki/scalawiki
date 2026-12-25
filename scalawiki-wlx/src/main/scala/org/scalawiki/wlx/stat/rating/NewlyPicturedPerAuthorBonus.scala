@@ -11,7 +11,7 @@ case class NewlyPicturedPerAuthorBonus(
   val oldMonumentIdsByAuthor: Map[String, Set[String]] = oldImages
     .groupBy(_.author.getOrElse(""))
     .view
-    .mapValues(_.flatMap(_.monumentId).toSet)
+    .mapValues(_.flatMap(_.monumentIds).toSet)
     .toMap
 
   override def rate(monumentId: String, author: String): Double = {

@@ -25,11 +25,12 @@ case class ImageDB(
   lazy val _byMegaPixels: Grouping[Int, Image] =
     new Grouping("mpx", ImageGrouping.byMpx, images)
 
-  private lazy val withCorrectIds: Seq[Image] = monumentDb
-    .fold(images) { db =>
-      images.filter(_.monumentId.exists(db.ids.contains))
-    }
-    .toSeq
+  /** The monuments a photo counts for: every one of its ids that is in the lists. */
+  private def knownIds(image: Image): Seq[String] =
+    monumentDb.fold(image.monumentIds)(db => image.monumentIds.filter(db.ids.contains)).distinct
+
+  private lazy val withCorrectIds: Seq[Image] =
+    images.filter(image => monumentDb.isEmpty || knownIds(image).nonEmpty).toSeq
 
   lazy val sansIneligible: Seq[Image] =
     withCorrectIds.filterNot(_.pageId.exists(ineligibleIds.contains))
@@ -67,25 +68,29 @@ case class ImageDB(
   lazy val ineligibleIds: Set[Long] = ineligible.flatMap(_.pageId).toSet
 
   lazy val _byId: Grouping[String, Image] =
-    new Grouping("monument", ImageGrouping.byMonument, sansIneligible)
+    Grouping.multi(ImageGrouping.byMonuments(knownIds), sansIneligible)
 
   lazy val _byRegion: Grouping[String, Image] =
-    new Grouping("monument", ImageGrouping.byRegion, sansIneligible)
+    Grouping.multi(ImageGrouping.byRegions(knownIds), sansIneligible)
 
   lazy val _byAuthor: Grouping[String, Image] =
     new Grouping("author", ImageGrouping.byAuthor, sansIneligible)
 
+  /** A photo of monuments in two regions counts in each region only for the monuments that are there. */
   lazy val _byRegionAndId: NestedGrouping[String, Image] =
-    _byRegion.compose(ImageGrouping.byMonument)
+    new NestedGrouping(_byRegion.grouped.map { case (region, photos) =>
+      val idsInRegion = (image: Image) => knownIds(image).filter(Monument.getRegionId(_) == region)
+      region -> Grouping.multi(ImageGrouping.byMonuments(idsInRegion), photos)
+    })
 
   lazy val _byRegionAndAuthor: NestedGrouping[String, Image] =
     _byRegion.compose(ImageGrouping.byAuthor)
 
   lazy val _byAuthorAndId: NestedGrouping[String, Image] =
-    _byAuthor.compose(ImageGrouping.byMonument)
+    _byAuthor.composeMulti(ImageGrouping.byMonuments(knownIds))
 
   lazy val _byAuthorAndRegion: NestedGrouping[String, Image] =
-    _byAuthor.compose(ImageGrouping.byRegion)
+    _byAuthor.composeMulti(ImageGrouping.byRegions(knownIds))
 
   lazy val _byMegaPixelsAndAuthor =
     _byMegaPixels.grouped.view.mapValues { images =>
@@ -109,7 +114,7 @@ case class ImageDB(
       val parentId = regId.substring(0, 2)
       val topImages = _byRegion.by(parentId)
       topImages.filter(
-        _.monumentId.exists(_.replace("-", "").startsWith(regId))
+        knownIds(_).exists(_.replace("-", "").startsWith(regId))
       )
     }
 
@@ -169,7 +174,7 @@ case class ImageDB(
     val subSetMonumentDb =
       new MonumentDB(monumentDb.get.contest, monuments, withFalseIds)
     val subSetImages =
-      images.filter(_.monumentId.fold(false)(subSetMonumentDb.ids.contains))
+      images.filter(_.monumentIds.exists(subSetMonumentDb.ids.contains))
     new ImageDB(contest, subSetImages, Some(subSetMonumentDb))
   }
 
@@ -179,9 +184,10 @@ case class ImageDB(
 
 }
 
-class Grouping[T, F](name: String, val f: F => T, data: Iterable[F]) {
+class Grouping[T, F](val grouped: Map[T, Seq[F]]) {
 
-  val grouped: Map[T, Seq[F]] = data.groupBy(f).view.mapValues(_.toSeq).toMap
+  def this(name: String, f: F => T, data: Iterable[F]) =
+    this(data.groupBy(f).view.mapValues(_.toSeq).toMap)
 
   def by(key: T): Seq[F] = grouped.getOrElse(key, Nil)
 
@@ -196,10 +202,27 @@ class Grouping[T, F](name: String, val f: F => T, data: Iterable[F]) {
   def size: Int = grouped.size
 
   def compose(g: F => T): NestedGrouping[T, F] =
-    new NestedGrouping(
-      grouped.view.mapValues(v => new Grouping("", g, v)).toMap
-    )
+    composeMulti(value => Seq(g(value)))
 
+  def composeMulti(g: F => Seq[T]): NestedGrouping[T, F] =
+    new NestedGrouping(grouped.view.mapValues(Grouping.multi(g, _)).toMap)
+
+}
+
+object Grouping {
+
+  /** Groups each value under every key that `f` gives for it. */
+  def multi[T, F](f: F => Seq[T], data: Iterable[F]): Grouping[T, F] =
+    new Grouping(
+      // groupBy and not groupMap: small maps then keep the order Grouping's constructor
+      // gives, which reports show for equal counts
+      data.toSeq
+        .flatMap(value => f(value).map(_ -> value))
+        .groupBy(_._1)
+        .view
+        .mapValues(_.map(_._2))
+        .toMap
+    )
 }
 
 class NestedGrouping[T, F](val grouped: Map[T, Grouping[T, F]]) {
@@ -207,7 +230,7 @@ class NestedGrouping[T, F](val grouped: Map[T, Grouping[T, F]]) {
   val keys: Set[T] = grouped.keySet
 
   def by(key: T): Grouping[T, F] =
-    grouped.getOrElse(key, new Grouping[T, F]("", null, Seq.empty))
+    grouped.getOrElse(key, new Grouping[T, F](Map.empty[T, Seq[F]]))
 
   def by(key1: T, key2: T): Iterable[F] = by(key1).by(key2)
 
@@ -224,6 +247,13 @@ object ImageGrouping {
   def byMonument: Image => String = (i: Image) => i.monumentId.getOrElse("")
 
   def byRegion: Image => String = (i: Image) => Monument.getRegionId(i.monumentId)
+
+  /** Every monument of a photo; `""` for a photo without one, as [[byMonument]] gives. */
+  def byMonuments(ids: Image => Seq[String]): Image => Seq[String] =
+    (i: Image) => Some(ids(i)).filter(_.nonEmpty).getOrElse(Seq(""))
+
+  def byRegions(ids: Image => Seq[String]): Image => Seq[String] =
+    (i: Image) => byMonuments(ids)(i).map(id => Monument.getRegionId(id)).distinct
 
   def byAuthor: Image => String = (i: Image) => i.author.getOrElse("")
 
