@@ -66,7 +66,7 @@ class MessageBotSpec extends Specification with MockBotSpec {
   }
 
   "notifyUsers" should {
-    "send the other mails when one is refused, and wait for the messages" in {
+    "send the other mails when one is refused, wait for the messages, and tell of the failure" in {
       def emailUser(user: String) =
         Map(
           "action" -> "emailuser",
@@ -81,10 +81,10 @@ class MessageBotSpec extends Specification with MockBotSpec {
         HttpStub(emailUser("ExampleUser"), refusal).step,
         HttpStub(emailUser("ExampleUser2"), """{"emailuser":{"result":"Success"}}""").step
       )
-      val messages = Promise[Unit]()
+      val messages = Promise[Int]()
       val messageBot = new MessageBot(defaultConfig) {
         override implicit lazy val bot: MwBot = wikiBot
-        override def messageUsers(users: Iterable[User], msg: Message): Future[Unit] =
+        override def messageUsers(users: Iterable[User], msg: Message): Future[Int] =
           messages.future
       }
 
@@ -92,8 +92,8 @@ class MessageBotSpec extends Specification with MockBotSpec {
 
       backend.assertExhausted() must not(throwA[Throwable])
       notified.isCompleted must beFalse
-      messages.success(())
-      notified.await === (())
+      messages.success(0)
+      notified.await === 1
     }
   }
 }

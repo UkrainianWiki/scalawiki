@@ -55,8 +55,12 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
 
   implicit lazy val bot: MwBot = MwBot.fromHost(host)
 
-  /** Completes when every message is saved and every mail is sent. */
-  def run(): Future[Unit] =
+  /** Completes when every message is saved and every mail is sent, or has failed.
+    *
+    * @return
+    *   the exit status of a program that did this: 1 if any of it failed, else 0
+    */
+  def run(): Future[Int] =
     fetchUsers(userListPage).flatMap(users => processUsers(users, conf))
 
   def fetchUsers(userListPage: String): Future[Iterable[User]] = {
@@ -66,7 +70,7 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
     } yield pagesToUsers(userInfos).collect { case u: User => u }
   }
 
-  def processUsers(users: Iterable[User], conf: Config): Future[Unit] = {
+  def processUsers(users: Iterable[User], conf: Config): Future[Int] = {
 
     val pages = users.map(u => userCreatedPages(u.name.get, range))
     val folded =
@@ -87,12 +91,16 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
     }
   }
 
-  /** Completes when every message is saved and every mail is sent, or has failed. */
-  def notifyUsers(toMessage: Iterable[User], toMail: Set[String]): Future[Unit] = {
+  /** Completes when every message is saved and every mail is sent, or has failed.
+    *
+    * @return
+    *   as [[run]]
+    */
+  def notifyUsers(toMessage: Iterable[User], toMail: Set[String]): Future[Int] = {
     val messages = messageUsers(toMessage, talkPageMessage)
 
-    mailUsers(toMail, mail)
-    messages
+    val mailed = mailUsers(toMail, mail)
+    messages.map(messaged => math.max(messaged, mailed))
   }
 
   def logUsers(
@@ -105,21 +113,19 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
     println("WithoutEmail: " + withoutEmail.size)
   }
 
-  def messageUsers(withoutEmail: Iterable[User], msg: Message): Future[Unit] =
+  def messageUsers(withoutEmail: Iterable[User], msg: Message): Future[Int] =
     Settled
       .traverse(withoutEmail.map(_.name.get))(message(_, msg.subject, msg.body))
-      .map { results =>
-        Settled.report(results)
-        ()
-      }
+      .map(Settled.report)
 
   /** Sends the mails one after another; a refused one is printed and does not stop the rest. */
-  def mailUsers(toMail: Set[String], mail: Message): Unit = {
-    toMail.foreach { username =>
+  def mailUsers(toMail: Set[String], mail: Message): Int = {
+    val results = toMail.toSeq.map { username =>
       val result = Try(email(username, mail.subject, mail.body.format(username)))
-        .fold(identity, identity)
-      println(s" $username: $result")
+      result.foreach(answer => println(s" $username: $answer"))
+      username -> result
     }
+    Settled.report(results)
   }
 
   def userPagesToUserNames(pages: Iterable[Page]): Iterable[String] =
@@ -132,6 +138,7 @@ object MessageBot {
   def main(args: Array[String]): Unit = {
     val conf = ConfigFactory.load("flashmob.conf")
 
-    Await.result(new MessageBot(conf).run(), Duration.Inf)
+    val status = Await.result(new MessageBot(conf).run(), Duration.Inf)
+    if (status != 0) System.exit(status)
   }
 }
