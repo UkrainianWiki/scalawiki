@@ -5,7 +5,7 @@ import org.scalawiki.util.MockBotSpec
 import org.specs2.mutable.Specification
 import spray.util.pimpFuture
 import sttp.capabilities.Effect
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.BackendStub
 import sttp.client4.wrappers.DelegateBackend
 import sttp.client4.{Backend, GenericRequest, basicRequest}
 import sttp.model.Uri
@@ -22,11 +22,16 @@ class HostLimitSpec extends Specification with MockBotSpec {
   private class Held {
     private val arrivals = new ConcurrentLinkedQueue[(String, Promise[Unit])]()
 
+    private val answering = BackendStub.asynchronousFuture.whenAnyRequest.thenRespondAdjust("{}")
+
+    /** Notes a request on the caller's thread: what was sent is there when `send` returns. */
     val backend: Backend[Future] =
-      BackendStub.asynchronousFuture.whenAnyRequest.thenRespondF { request =>
-        val release = Promise[Unit]()
-        arrivals.add(request.uri.toString -> release)
-        release.future.map(_ => ResponseStub.adjust("{}"))
+      new DelegateBackend[Future, Any](answering) with Backend[Future] {
+        override def send[T](request: GenericRequest[T, Any & Effect[Future]]) = {
+          val release = Promise[Unit]()
+          arrivals.add(request.uri.toString -> release)
+          release.future.flatMap(_ => answering.send(request))
+        }
       }
 
     def arrived: Seq[String] = arrivals.asScala.toSeq.map(_._1)
