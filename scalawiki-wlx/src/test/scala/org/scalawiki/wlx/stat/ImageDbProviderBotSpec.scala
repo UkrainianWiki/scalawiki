@@ -1,15 +1,14 @@
 package org.scalawiki.wlx.stat
 
-import org.mockito.IdiomaticMockito
 import org.scalawiki.{MwBot, MwBotImpl}
 import org.scalawiki.dto.{Page, Site}
 import org.scalawiki.dto.cmd.Action
-import org.scalawiki.http.HttpClient
 import org.scalawiki.wlx.MonumentDB
 import org.scalawiki.wlx.dto.Contest
 import org.scalawiki.wlx.stat.cache.ImageDbProvider
 import org.specs2.mutable.Specification
 import spray.util.pimpFuture
+import sttp.client4.testing.BackendStub
 
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -18,7 +17,7 @@ import scala.concurrent.Future
 import scala.concurrent.duration._
 import scala.util.Try
 
-class ImageDbProviderBotSpec extends Specification with IdiomaticMockito {
+class ImageDbProviderBotSpec extends Specification {
 
   // a year nothing else uses, so that no folder of an earlier run stands for it
   private val contest = Contest.WLEUkraine(1999)
@@ -38,8 +37,8 @@ class ImageDbProviderBotSpec extends Specification with IdiomaticMockito {
   "an ImageDbProvider without an image query" should {
     "fetch through the shared Commons bot and keep no request cache" in {
       val actions = new ConcurrentLinkedQueue[Action]()
-      // the HTTP client is a mock: a bot built around it reaches no wiki either
-      val bot = new MwBotImpl(Site.commons, mock[HttpClient]) {
+      // the backend is a stub: a bot built around it reaches no wiki either
+      val bot = new MwBotImpl(Site.commons, BackendStub.asynchronousFuture) {
         override def run(
             action: Action,
             context: Map[String, String],

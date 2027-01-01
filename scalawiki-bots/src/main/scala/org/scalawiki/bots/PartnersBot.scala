@@ -5,7 +5,8 @@ import org.scalawiki.http.HttpClient
 
 import scala.jdk.CollectionConverters._
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 object PartnersBot {
 
@@ -15,7 +16,7 @@ object PartnersBot {
   val http = HttpClient.get()
 
   def main(args: Array[String]): Unit = {
-    http.get(partnersLinkPage).foreach { html =>
+    val partners = http.get(partnersLinkPage).flatMap { html =>
       val doc = Jsoup.parse(html)
       val links = doc.select("a[href]").asScala
       val hrefs = links.map(_.attr("abs:href"))
@@ -36,7 +37,7 @@ object PartnersBot {
             elem
           }
         }
-        .foreach(println)
     }
+    println(Await.result(partners, Duration.Inf))
   }
 }

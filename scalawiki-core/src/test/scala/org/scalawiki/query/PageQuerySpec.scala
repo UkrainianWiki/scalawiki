@@ -1,21 +1,16 @@
 package org.scalawiki.query
 
-import org.apache.pekko.actor.ActorSystem
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.cmd.query.{Query, TitlesParam}
 import org.scalawiki.dto.{Page, Revision}
-import org.scalawiki.util.{HttpStub, TestHttpClient}
-import org.scalawiki.{MwBot, MwBotImpl}
+import org.scalawiki.MwBotImpl
+import org.scalawiki.util.{HttpStub, MockBotSpec}
 import org.specs2.mutable.Specification
 import spray.util.pimpFuture
 
 import scala.concurrent.ExecutionContext.Implicits.global
 
-class PageQuerySpec extends Specification {
-
-  val host = "uk.wikipedia.org"
-
-  private val system: ActorSystem = ActorSystem()
+class PageQuerySpec extends Specification with MockBotSpec {
 
   "get revisions text" should {
     "return a page text" in {
@@ -130,10 +125,6 @@ class PageQuerySpec extends Specification {
     )
   }
 
-  def getBot(commands: HttpStub*) = {
-    val http = new TestHttpClient(host, commands)
-
-    new MwBotImpl(host, http)
-  }
+  override def getBot(commands: HttpStub*): MwBotImpl = scriptedBot()(commands.map(_.step)*)._1
 
 }

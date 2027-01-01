@@ -1,9 +1,10 @@
 package org.scalawiki.query
 
-import org.scalawiki.MwBot
+import org.scalawiki.{MwBot, MwBotImpl}
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.{MwException, PageList}
 import org.scalawiki.json.Parser
+import play.api.libs.json.{JsValue, Json}
 
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
@@ -24,50 +25,53 @@ class DslQuery(
       limit: Option[Long] = None
   ): Future[PageList] = {
 
-    val params =
-      action.pairs ++ Seq("format" -> "json", "utf8" -> "") ++ continue
+    val params = (action.pairs ++ continue).toMap
 
     if (startTime == 0)
       startTime = System.nanoTime()
 
     onProgress(pages.size)
 
-    implicit val success: retry.Success[String] =
-      retry.Success[String] { body =>
-        val trimmed = body.trim
-        trimmed.startsWith("{") || trimmed.startsWith("[")
-      }
+    ask(params).transformWith {
+      case Success(body) =>
+        val parser = new Parser(action)
+        parser.parse(body) match {
+          case Success(newPages) =>
+            pages.addPages(newPages)
 
-    retry.Backoff()(using odelay.Timer.default)(() =>
-      bot.post(params.toMap)
-    ) flatMap { body =>
-      val parser = new Parser(action)
+            val newContinue = parser.continue
+            if (newContinue.isEmpty || limit.exists(_ <= pages.size)) {
 
-      parser.parse(body) match {
-        case Success(newPages) =>
-          pages.addPages(newPages)
+              onProgress(pages.size, done = true)
+              Future.successful(pages)
+            } else {
+              run(newContinue, pages, limit)
+            }
 
-          val newContinue = parser.continue
-          if (newContinue.isEmpty || limit.exists(_ <= pages.size)) {
+          case Failure(mwEx: MwException) =>
+            failed(mwEx.copy(params = params))
+          case Failure(ex) =>
+            bot.log.error(s"${bot.host} exception $ex, body: $body")
+            Future.failed(MwException(ex.getMessage, ex.getMessage, params))
+        }
 
-            onProgress(pages.size, done = true)
-            Future.successful(pages)
-          } else {
-            run(newContinue, pages, limit)
-          }
-
-        case Failure(mwEx: MwException) =>
-          val withParams = mwEx.copy(params = params.toMap)
-          if (withParams.expected)
-            bot.log.warn(s"${bot.host} ${withParams.code}: ${withParams.info}")
-          else
-            bot.log.error(s"${bot.host} exception $withParams, body: $body")
-          Future.failed(withParams)
-        case Failure(ex) =>
-          bot.log.error(s"${bot.host} exception $ex, body: $body")
-          Future.failed(MwException(ex.getMessage, ex.getMessage, params.toMap))
-      }
+      case Failure(mwEx: MwException) => failed(mwEx)
+      case Failure(ex)                => Future.failed(ex)
     }
+  }
+
+  /** The bot's answer as JSON. Only [[MwBotImpl]] has it without text; any other bot is asked with
+    * `post`, as the trait's own `json` does, because a mock that stubs only `post` has no `json`.
+    */
+  private def ask(params: Map[String, String]): Future[JsValue] = bot match {
+    case impl: MwBotImpl => impl.json(params)
+    case other           => other.post(params).map(Json.parse)
+  }
+
+  private def failed(error: MwException): Future[PageList] = {
+    if (error.expected) bot.log.warn(s"${bot.host} ${error.code}: ${error.info}")
+    else bot.log.error(s"${bot.host} exception $error")
+    Future.failed(error)
   }
 
   def onProgress(pages: Long, done: Boolean = false): Unit = {

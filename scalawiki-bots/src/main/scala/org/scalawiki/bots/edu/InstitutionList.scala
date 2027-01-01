@@ -6,7 +6,9 @@ import org.jsoup.Jsoup
 import org.scalawiki.http.HttpClient
 
 import scala.jdk.CollectionConverters._
+import scala.concurrent.Await
 import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.duration.Duration
 
 case class Institution(
     id: Long,
@@ -29,7 +31,7 @@ object InstitutionList {
 
   def main(args: Array[String]): Unit = {
 
-    http.get(url) map { html =>
+    val printed = http.get(url) map { html =>
       val doc = Jsoup.parse(html)
 
       val table = doc.select("table").get(0)
@@ -54,5 +56,6 @@ object InstitutionList {
     } recover { case t: Throwable =>
       println(t)
     }
+    Await.result(printed, Duration.Inf)
   }
 }

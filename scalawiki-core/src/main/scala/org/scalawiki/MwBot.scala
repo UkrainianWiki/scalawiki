@@ -1,21 +1,27 @@
 package org.scalawiki
 
-import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.http.scaladsl.model.Uri.Query
-import org.apache.pekko.http.scaladsl.model._
-import org.jsoup.Jsoup
 import org.scalawiki.dto.cmd.Action
-import org.scalawiki.dto.{LoginResponse, MwException, Page, Site}
-import org.scalawiki.http.HttpClient
+import org.scalawiki.dto.{MwException, Page, Site}
+import org.scalawiki.http.HttpClientSttp
 import org.scalawiki.json.MwReads._
 import org.scalawiki.query.{DslQuery, PageQuery, SinglePageQuery}
-import org.scalawiki.util.FutureCache
+import org.scalawiki.transport._
+import org.scalawiki.util.{AsyncGate, DryRun, FutureCache}
 import org.slf4j.{Logger, LoggerFactory}
 import play.api.libs.json._
+import sttp.client4.Backend
+import sttp.model.Uri
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue}
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.{LoginFailed, Wiki, WikiConfig}
 
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Paths}
+import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.duration._
-import scala.concurrent.{Await, Future}
-import scala.language.postfixOps
+import scala.concurrent.{Await, Future, blocking}
+import scala.util.{Failure, Success}
 
 trait ActionBot {
 
@@ -45,6 +51,11 @@ trait MwBot extends ActionBot {
 
   def post(params: Map[String, String]): Future[String]
 
+  /** The answer to a POST of `params` as JSON; an [[MwBotImpl]] gives it without making text of it
+    * first.
+    */
+  def json(params: Map[String, String]): Future[JsValue] = post(params).map(Json.parse)
+
   def getByteArray(url: String): Future[Array[Byte]]
 
   def post[T](reads: Reads[T], params: (String, String)*): Future[T]
@@ -70,12 +81,11 @@ trait MwBot extends ActionBot {
 
   /** Drop any cached CSRF/edit token so the next [[token]] read fetches a fresh
     * one. Call this when the wiki rejects an edit with `badtoken` (the token
-    * expired mid-run). No-op for bots that do not cache a token. */
+    * expired mid-run). No-op for bots that do not cache a token, and for
+    * [[MwBotImpl]], whose session replaces a refused token by itself. */
   def invalidateToken(): Unit = ()
 
   def await[T](future: Future[T]): T
-
-  def system: ActorSystem
 
   def mediaWikiVersion: MediaWikiVersion
 }
@@ -99,19 +109,46 @@ object MediaWikiVersion {
   }
 }
 
+/** A bot of one wiki. mediawiki4s sends its requests: it logs in, keeps the cookies and the
+  * tokens, retries, and reads the errors of the answers.
+  *
+  *   - Answers have the format `formatversion=2`.
+  *   - An error of the API fails the `Future` with an [[MwException]] of its code.
+  *   - A request with a `token` parameter is a write: without a login it fails and is not sent, and
+  *     in a dry run ([[DryRun]]) it is not sent either.
+  *
+  * @param backend
+  *   sends the requests; by default one that all bots share
+  * @param configure
+  *   changes the configuration that `WikiConfigs.forSite` gives for the site
+  */
 class MwBotImpl(
     val site: Site,
-    val http: HttpClient = HttpClient.get(MwBot.system),
-    val system: ActorSystem = MwBot.system
+    backend: Backend[Future] = MwBot.backend,
+    configure: WikiConfig => WikiConfig = identity
 ) extends MwBot {
 
   def this(host: String) = this(Site.host(host))
 
-  def this(host: String, http: HttpClient) = this(Site.host(host), http)
+  def this(host: String, backend: Backend[Future]) = this(Site.host(host), backend)
 
-  implicit val sys: ActorSystem = system
+  def this(host: String, backend: Backend[Future], configure: WikiConfig => WikiConfig) =
+    this(Site.host(host), backend, configure)
 
-  import system.dispatcher
+  private val CsrfToken = "csrf"
+
+  private val limited = HostLimit(backend)
+
+  private[scalawiki] val wiki: Wiki[Future] =
+    Wiki(configure(WikiConfigs.forSite(site)), limited)
+
+  private val pages = new HttpClientSttp(limited, wiki.config.userAgent.value)
+
+  /** One login at a time, so that a refused one does not end the session of the next. */
+  private val logins = new AsyncGate(1)
+
+  /** The last token that [[token]] gave. */
+  @volatile private var givenToken: Option[String] = None
 
   override def host: String = site.domain
 
@@ -132,65 +169,41 @@ class MwBotImpl(
 
     log.info(s"$host login user: $user")
 
-    tryLogin(user, password).flatMap { loginResponse =>
-      tryLogin(user, password, loginResponse.token).map { response =>
-        if (response.result != "Success")
-          log.warn(
-            s"$host login of $user failed: ${response.result}" +
-              response.reason.fold("")(r => s" ($r)")
-          )
-        response.result
+    logins.submit {
+      wiki.session.login(Credentials.BotPassword(user, password)).transformWith {
+        case Success(_)     => Future.successful("Success")
+        case Failure(error) => readAnonymously().flatMap(_ => notLoggedIn(user, error))
       }
     }
   }
 
-  def tryLogin(
-      user: String,
-      password: String,
-      token: Option[String] = None
-  ): Future[LoginResponse] = {
-    val loginParams = Map(
-      "action" -> "login",
-      "lgname" -> user,
-      "lgpassword" -> password,
-      "format" -> "json",
-      "utf8" -> ""
-    ) ++ token.map("lgtoken" -> _)
+  /** Forgets the credentials that a failed login leaves in the session: with them every later
+    * request would assert a login that there is not, and the wiki would refuse it. Nothing is sent,
+    * since no one is logged in.
+    */
+  private def readAnonymously(): Future[Unit] = wiki.session.logout.recover { case _ => () }
 
-    for (
-      response <- http.post(apiUrl, loginParams);
-      body <- http.getBody(response)
-    ) yield {
-
-      val contentType = response.entity.contentType
-      contentType match {
-        case HttpClient.JSON_UTF8 =>
-          val jsResult = Json.parse(body).validate(using loginResponseReads)
-          if (jsResult.isError) {
-            throw new RuntimeException("Parsing failed: " + jsResult)
-          } else {
-            jsResult.get
-          }
-        case _ =>
-          val html = Jsoup.parse(body)
-          val elements = html.select("code")
-          val details = if (!elements.isEmpty) elements.first().text() else body
-          throw MwException(response.status.toString(), details)
-      }
-    }
+  private def notLoggedIn(user: String, error: Throwable): Future[String] = error match {
+    case LoginFailed(result, reason) =>
+      log.warn(
+        s"$host login of $user failed: $result" + reason.fold("")(r => s" ($r)")
+      )
+      Future.successful(result)
+    case other =>
+      Future.failed(
+        WikiErrors.toMwException(other, Map("action" -> "login", "lgname" -> user))
+      )
   }
 
-  @volatile private var tokenCache: Option[String] = None
-
-  override def token: String = synchronized {
-    tokenCache.getOrElse {
-      val fetched = await(getToken)
-      tokenCache = Some(fetched)
-      fetched
-    }
+  /** The csrf token of the session, asked for once. */
+  override def token: String = {
+    val params = Map("action" -> "query", "meta" -> "tokens")
+    val csrf = await(
+      wiki.session.token(CsrfToken).transform(identity, WikiErrors.toMwException(_, params))
+    )
+    givenToken = Some(csrf)
+    csrf
   }
-
-  override def invalidateToken(): Unit = synchronized { tokenCache = None }
 
   override lazy val mediaWikiVersion: MediaWikiVersion = await(
     getMediaWikiVersion
@@ -202,24 +215,6 @@ class MwBotImpl(
       "action" -> "query",
       "meta" -> "siteinfo"
     ) map MediaWikiVersion.fromGenerator
-
-  def getToken: Future[String] = {
-    val isMW_1_24 = mediaWikiVersion >= MediaWikiVersion.MW_1_24
-
-    if (isMW_1_24) {
-      get(tokenReads, "action" -> "query", "meta" -> "tokens")
-    } else {
-      get(
-        editTokenReads,
-        "action" -> "query",
-        "prop" -> "info",
-        "intoken" -> "edit",
-        "titles" -> "foo"
-      )
-    }
-  }
-
-  def getTokens: Future[String] = get(tokensReads, "action" -> "tokens")
 
   override def run(
       action: Action,
@@ -236,40 +231,9 @@ class MwBotImpl(
   }
 
   def get[T](reads: Reads[T], params: (String, String)*): Future[T] =
-    http.get(getUri(params*)) map { body =>
-      parseJson(reads, body).get
-    }
+    typed(reads, send(params.toMap, post = false))
 
-  def parseJson[T](reads: Reads[T], body: String): JsResult[T] =
-    Json.parse(body).validate(using reads)
-
-  def parseResponse[T](
-      reads: Reads[T],
-      response: Future[HttpResponse]
-  ): Future[T] =
-    response flatMap http.getBody map { body =>
-      parseJson(reads, body).getOrElse {
-        val exception =
-          parseJson(errorReads, body).getOrElse(MwException("", body))
-        // Expected errors (edit conflicts, an expired CSRF token, replication
-        // lag / rate limiting) are recovered by the retry / re-read machinery
-        // above — log them without a stack trace so a normal, self-correcting
-        // event on a long run doesn't read as a failure. Throttling stays at
-        // WARN so the operator sees it; conflicts / token refresh are routine.
-        if (exception.transient && exception.code != "badtoken")
-          log.warn(s"mediawiki ${exception.code}: ${exception.info} — backing off")
-        else if (exception.expected)
-          log.info(s"mediawiki ${exception.code}: ${exception.info}")
-        else
-          log.error("mediawiki error", exception)
-        throw exception
-      }
-    }
-
-  override def getByteArray(url: String): Future[Array[Byte]] =
-    http.getResponse(url) flatMap { response =>
-      response.entity.toStrict(5 minutes).map(_.data.toArray)
-    }
+  override def getByteArray(url: String): Future[Array[Byte]] = pages.getBytes(url)
 
   override def post[T](reads: Reads[T], params: (String, String)*): Future[T] =
     post(reads, params.toMap)
@@ -278,21 +242,44 @@ class MwBotImpl(
       reads: Reads[T],
       params: Map[String, String]
   ): Future[T] =
-    parseResponse(reads, http.post(apiUrl, params))
+    typed(reads, send(params, post = true))
 
   override def postMultiPart[T](
       reads: Reads[T],
       params: Map[String, String]
   ): Future[T] =
-    parseResponse(reads, http.postMultiPart(apiUrl, params))
+    post(reads, params)
 
   override def postFile[T](
       reads: Reads[T],
       params: Map[String, String],
       fileParam: String,
       filename: String
-  ): Future[T] =
-    parseResponse(reads, http.postFile(apiUrl, params, fileParam, filename))
+  ): Future[T] = {
+    def file: FilePart = {
+      val path = Paths.get(filename)
+      FilePart(fileParam, path.getFileName.toString, "image/jpeg", Files.readAllBytes(path))
+    }
+    typed(reads, send(params, post = true, () => Vector(file)))
+  }
+
+  /** What `reads` takes from the answer. */
+  private def typed[T](reads: Reads[T], answer: Future[JsValue]): Future[T] = {
+    val read = answer.map { json =>
+      json.validate(using reads).getOrElse(throw MwException("", Json.stringify(json)))
+    }
+    read.failed.foreach {
+      // Expected errors (edit conflicts, an expired CSRF token, replication lag / rate limiting)
+      // are recovered by whoever asked: logged without a stack trace, so that a normal,
+      // self-correcting event on a long run doesn't read as a failure. Throttling stays at WARN so
+      // the operator sees it; conflicts / token refresh are routine.
+      case e: MwException if e.transient && e.code != "badtoken" =>
+        log.warn(s"mediawiki ${e.code}: ${e.info} — backing off")
+      case e: MwException if e.expected => log.info(s"mediawiki ${e.code}: ${e.info}")
+      case e                            => log.error("mediawiki error", e)
+    }
+    read
+  }
 
   def pagesByTitle(titles: Set[String]): PageQuery =
     PageQuery.byTitles(titles, this)
@@ -305,53 +292,99 @@ class MwBotImpl(
   override def page(id: Long): SinglePageQuery = PageQuery.byId(id, this)
 
   override def pageText(title: String): Future[String] = {
-    val url = getIndexUri("title" -> encodeTitle(title), "action" -> "raw")
-    http.get(url)
+    val params = Map("title" -> encodeTitle(title), "action" -> "raw")
+    pages.get(Uri.unsafeParse(indexUrl).addParams(params).toString)
   }
-
-  def getIndexUri(params: (String, String)*): Uri =
-    Uri(indexUrl) withQuery Query(
-      params ++ Seq("format" -> "json", "utf8" -> "")*
-    )
-
-  def getUri(params: (String, String)*): Uri =
-    Uri(apiUrl) withQuery Query(
-      params ++ Seq("format" -> "json", "utf8" -> "")*
-    )
 
   override def get(params: Map[String, String]): Future[String] = {
-    val uri: Uri = getUri(params)
-
-    log.info(s"$host GET url: $uri")
-    http.get(uri)
+    logRequest("GET url", params)
+    send(params, post = false).map(Json.stringify)
   }
 
-  override def post(params: Map[String, String]): Future[String] = {
-    val uri: Uri = Uri(apiUrl)
-    log.info(s"$host POST equivalent to: ${getUri(params)}")
-    http.postUri(uri, params ++ Map("format" -> "json")) flatMap http.getBody
+  override def post(params: Map[String, String]): Future[String] =
+    json(params).map(Json.stringify)
+
+  override def json(params: Map[String, String]): Future[JsValue] = {
+    logRequest("POST equivalent to", params)
+    send(params, post = true)
   }
 
-  def getUri(params: Map[String, String]): Uri =
-    Uri(apiUrl) withQuery Query(params ++ Map("format" -> "json"))
+  /** Logs the request as an address, unless a dry run does not send it;
+    * `scripts/compare/summarize.py` counts these lines.
+    */
+  private def logRequest(kind: String, params: Map[String, String]): Unit =
+    if (!isHeldBack(params)) {
+      val query = params.map {
+        case (name, _) if Secrets.isSecret(name) => s"$name=${Secrets.Redacted}"
+        case (name, value) => s"$name=${URLEncoder.encode(value, StandardCharsets.UTF_8)}"
+      }
+      log.info(s"$host $kind: ${query.mkString(apiUrl + "?", "&", "")}")
+    }
 
-  override def await[T](future: Future[T]): T =
-    Await.result(future, http.timeout)
+  /** Sends a request and gives its answer, or the error of the wiki as an [[MwException]].
+    *
+    * @param files
+    *   read when the request is sent, so not in a dry run
+    */
+  private def send(
+      params: Map[String, String],
+      post: Boolean,
+      files: () => Vector[FilePart] = () => Vector.empty
+  ): Future[JsValue] =
+    if (isHeldBack(params)) notSent(params)
+    else
+      Future(blocking(files()))
+        .flatMap(parts => wiki.request(request(params, post).copy(files = parts)))
+        .transform(
+          answer => UjsonToPlay(answer.body),
+          error => WikiErrors.toMwException(error, params)
+        )
+
+  private def isWrite(params: Map[String, String]): Boolean = params.contains("token")
+
+  private def isHeldBack(params: Map[String, String]): Boolean =
+    isWrite(params) && DryRun.isEnabled
+
+  private def request(params: Map[String, String], post: Boolean): ApiRequest = {
+    // The session's own token is left to the session, which gets a new one when it is refused.
+    val sessionToken = params.get("token").exists(givenToken.contains)
+    val sent = params -- Seq("action") -- (if (sessionToken) Seq("token") else Nil)
+    val action = params.getOrElse("action", "")
+    // Without the ids the parser cannot tell the order in which the query found its pages.
+    val all = if (action == "query") Map("indexpageids" -> "1") ++ sent else sent
+    ApiRequest(
+      action,
+      all.toVector.map { case (name, value) => name -> ParamValue.Single(value) },
+      post = post,
+      write = isWrite(params),
+      token = if (sessionToken) Some(CsrfToken) else None
+    )
+  }
+
+  /** The answer to a write in a dry run. */
+  private def notSent(params: Map[String, String]): Future[JsValue] = {
+    val action = params.getOrElse("action", "")
+    DryRun.skipWrite()
+    log.info(s"Dry run: not sending action=$action to $host")
+    Future.successful(Json.obj("dryrun" -> Json.obj("action" -> action)))
+  }
+
+  override def await[T](future: Future[T]): T = Await.result(future, MwBot.AwaitTimeout)
 }
 
 object MwBot {
 
-  import scala.concurrent.ExecutionContext.Implicits.global
-  import scala.concurrent._
+  private[scalawiki] val AwaitTimeout = 15.minutes
 
-  val system: ActorSystem = ActorSystem()
+  /** What sends the requests of every bot that is not given a backend of its own. */
+  lazy val backend: Backend[Future] = JavaBackend()
 
   def create(
       site: Site,
       loginInfo: Option[LoginInfo],
-      http: HttpClient = HttpClient.get(MwBot.system)
+      backend: Backend[Future] = MwBot.backend
   ): MwBot = {
-    val bot = new MwBotImpl(site, http)
+    val bot = new MwBotImpl(site, backend)
 
     // A failed login must stop the caller: carrying on anonymously only fails
     // every edit later (assertbotfailed), and each new bot retries the login.
@@ -373,22 +406,22 @@ object MwBot {
       protocol: String = "https",
       port: Option[Int] = None,
       loginInfo: Option[LoginInfo] = LoginInfo.fromEnv(),
-      http: HttpClient = HttpClient.get(MwBot.system)
+      backend: Backend[Future] = MwBot.backend
   ): MwBot = {
-    fromSite(Site.host(host, protocol, port), loginInfo, http)
+    fromSite(Site.host(host, protocol, port), loginInfo, backend)
   }
 
   def fromSite(
       site: Site,
       loginInfo: Option[LoginInfo] = LoginInfo.fromEnv(),
-      http: HttpClient = HttpClient.get(MwBot.system)
+      backend: Backend[Future] = MwBot.backend
   ): MwBot = {
     Await.result(
       cache(
         site.domain,
         { () =>
           Future {
-            create(site, loginInfo, http)
+            create(site, loginInfo, backend)
           }
         }
       ),

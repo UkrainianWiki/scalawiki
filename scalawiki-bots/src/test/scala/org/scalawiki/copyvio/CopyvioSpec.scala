@@ -1,15 +1,23 @@
 package org.scalawiki.copyvio
 
-import org.scalawiki.util.TestHttpClient
+import org.scalawiki.http.HttpClient
 import org.specs2.mutable.Specification
 import org.scalawiki.util.TestUtils._
 
+import scala.concurrent.Future
+
 class CopyvioSpec extends Specification {
+
+  private val noRequests = new HttpClient {
+    private def refused = Future.failed(new IllegalStateException("no request is expected"))
+    override def get(url: String): Future[String] = refused
+    override def getBytes(url: String): Future[Array[Byte]] = refused
+  }
 
   "copyvio" should {
     "detect obama mama" in {
 
-      val copyVio = new CopyVio(new TestHttpClient("", Seq.empty))
+      val copyVio = new CopyVio(noRequests)
       val s = resourceAsString("/org/scalawiki/copyvio/barack.json")
 
       val seq = copyVio.parseResponse(s)

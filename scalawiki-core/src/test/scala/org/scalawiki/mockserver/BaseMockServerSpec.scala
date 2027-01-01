@@ -1,6 +1,5 @@
 package org.scalawiki.mockserver
 
-import org.apache.pekko.actor.ActorSystem
 import org.mockserver.model.HttpRequest.request
 import org.mockserver.model.HttpResponse.response
 import org.mockserver.model.Parameter
@@ -8,28 +7,35 @@ import org.mockserver.model.ParameterBody.params
 import org.mockserver.model.Header.header
 import com.google.common.net.MediaType
 import com.google.common.net.HttpHeaders.CONTENT_TYPE
-import org.scalawiki.MwBot
-import org.scalawiki.http.HttpClientPekko
+import org.scalawiki.dto.Site
+import org.scalawiki.{MwBot, MwBotImpl}
 import org.specs2.mutable.Specification
+import ua.org.wikimedia.mediawiki4s.WikiConfig
+import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 
 import scala.jdk.CollectionConverters._
+import scala.concurrent.duration._
 import scala.concurrent.{Await, Future}
 
 class BaseMockServerSpec extends Specification with StubServer {
 
   sequential
 
-  val system: ActorSystem = ActorSystem()
-  val http = new HttpClientPekko(system)
   val apiUrl = "/w/api.php"
 
-  // never the environment's account: it would be sent to the mock server
-  def getBot: MwBot = MwBot.fromHost(Host, Protocol, Some(Port), loginInfo = None)
+  /** A bot of its own for each call, over the real HTTP client; it does not log in by itself: the
+    * environment's account would be sent to the mock server.
+    */
+  def getBot: MwBot =
+    new MwBotImpl(Site.host(Host, Protocol, Some(Port)), configure = quickRetry)
+
+  private def quickRetry(config: WikiConfig): WikiConfig =
+    config.copy(retry = RetryPolicy(maxAttempts = 2, initialDelay = 1.milli))
 
   def login(wiki: MwBot, username: String, passwd: String): String =
     await(wiki.login(username, passwd))
 
-  def await[T](future: Future[T]): T = Await.result(future, http.timeout)
+  def await[T](future: Future[T]): T = Await.result(future, 1.minute)
 
   def stubResponse(path: String, code: Int, body: String) = {
     mockServer
@@ -80,4 +86,17 @@ class BaseMockServerSpec extends Specification with StubServer {
       )
   }
 
+  /** Answers a GET with these parameters in its query. */
+  def stubGet(parameters: Map[String, String], body: String): Unit =
+    mockServer
+      .when(
+        parameters.foldLeft(request().withMethod("GET").withPath(apiUrl)) {
+          case (expected, (name, value)) => expected.withQueryStringParameter(name, value)
+        }
+      )
+      .respond(
+        response()
+          .withHeaders(header(CONTENT_TYPE, MediaType.JSON_UTF_8.toString))
+          .withBody(body)
+      )
 }

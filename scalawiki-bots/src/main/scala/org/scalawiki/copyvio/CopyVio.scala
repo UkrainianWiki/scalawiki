@@ -11,7 +11,8 @@ import play.api.libs.functional.syntax._
 import play.api.libs.json.{Json, _}
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 class CopyVio(val http: HttpClient) {
 
@@ -69,16 +70,24 @@ object CopyVio extends WithBot with QueryLibrary {
   def main(args: Array[String]): Unit = {
     val copyVio = new CopyVio(HttpClient.get())
 
-    for (
-      revIds <- articlesWithTemplate("Вікіпедія любить пам'ятки");
-      pages <- pagesByIds(revIds);
-      page <- pages;
-      sources <- copyVio.searchByPage(page);
-      suspected <- sources.filter(_.isPossible)
-    ) {
-      println(
-        s"## url: [${suspected.url}], violation ${suspected.violation}, confidence ${suspected.confidence}"
-      )
-    }
+    def check(page: Page): Future[Unit] =
+      copyVio
+        .searchByPage(page)
+        .map(_.filter(_.isPossible).foreach(print))
+        .recover { case e => println(s"# [[${page.title}]]: $e") }
+
+    val checked =
+      for (
+        revIds <- articlesWithTemplate("Вікіпедія любить пам'ятки");
+        pages <- pagesByIds(revIds);
+        _ <- Future.traverse(pages)(check)
+      ) yield ()
+    Await.result(checked, Duration.Inf)
   }
+
+  private def print(suspected: CopyVioSource): Unit =
+    println(
+      s"## url: [${suspected.url}], violation ${suspected.violation}, " +
+        s"confidence ${suspected.confidence}"
+    )
 }
