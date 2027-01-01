@@ -15,7 +15,6 @@ import play.api.libs.json.{JsObject, Json}
 import java.net.{URI, URLEncoder}
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.charset.StandardCharsets.UTF_8
-import scala.util.Try
 
 /** Asks the live uk.wikipedia.org and Commons for one answer of each kind in both formats and
   * requires equal parses: 12 anonymous reads, one after another, only with
@@ -57,10 +56,8 @@ class FormatVersionLiveSpec extends Specification {
     json
   }
 
-  /** The parse of the new answer, which must equal the parse of the old one.
-    *
-    * The pages of `query.pages` are compared by title: the old format lists them in the order the
-    * server found them, the new one by page id. Lists are compared in their order.
+  /** The parse of the new answer, which must equal the parse of the old one, order included:
+    * `indexpageids` gives the new format, whose pages are sorted by id, the query's order.
     */
   private def bothFormats(
       host: String,
@@ -69,7 +66,9 @@ class FormatVersionLiveSpec extends Specification {
   ): Seq[Page] = {
     val params = action.pairs ++ extra :+ ("format" -> "json")
     val old = get(host, params)
-    val fresh = get(host, params ++ Seq("formatversion" -> "2", "errorformat" -> "plaintext"))
+    val newFormat =
+      Seq("formatversion" -> "2", "errorformat" -> "plaintext", "indexpageids" -> "1")
+    val fresh = get(host, params ++ newFormat)
     // the two answers really are of different formats
     fresh !== old
     val oldParser = new Parser(action)
@@ -77,9 +76,7 @@ class FormatVersionLiveSpec extends Specification {
     val oldPages = oldParser.parse(old)
     val newPages = newParser.parse(fresh)
     oldPages must beSuccessfulTry[Seq[Page]]
-    val lists = newParser.lists.nonEmpty || newParser.meta.nonEmpty
-    def comparable(pages: Try[Seq[Page]]) = if (lists) pages else pages.map(_.sortBy(_.title))
-    comparable(newPages) === comparable(oldPages)
+    newPages === oldPages
     newParser.continue === oldParser.continue
     newPages.get
   }

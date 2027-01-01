@@ -4,11 +4,11 @@ import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.cmd.query.list._
 import org.scalawiki.dto.cmd.query.meta.{GlobalUserInfo, MetaParam}
 import org.scalawiki.dto.cmd.query.prop._
-import org.scalawiki.dto.cmd.query.{Query, TitlesParam}
+import org.scalawiki.dto.cmd.query.{Generator, Query, TitlesParam}
 import org.scalawiki.dto.{CategoryInfo => CategoryInfoDto, MwException, Page, User}
 import org.scalawiki.util.TestUtils.resourceAsString
 import org.specs2.mutable.Specification
-import play.api.libs.json.Json
+import play.api.libs.json.{JsArray, JsObject, JsString, Json}
 
 import scala.util.{Failure, Try}
 
@@ -36,6 +36,20 @@ class FormatVersion2Spec extends Specification {
 
   private val globalUserInfo = Action(Query(MetaParam(GlobalUserInfo())))
 
+  private val generator =
+    Action(Query(Prop(Info()), Generator(EmbeddedIn(EiTitle("Template:Example")))))
+
+  /** The titles in the order of the new answer's `pages` array: by page id. */
+  private val arrayOrder = Seq("Missing A", "Missing B", "Beta", "Alpha", "Project:Gamma")
+
+  /** The titles read from the new generator answer, its `query.pageids` replaced. */
+  private def titlesWithPageIds(pageIds: Option[Seq[String]]): Seq[String] = {
+    val json = Json.parse(fixture("generator.v2")).as[JsObject]
+    val query = (json \ "query").as[JsObject] - "pageids"
+    val changed = pageIds.fold(query)(ids => query + ("pageids" -> JsArray(ids.map(JsString(_)))))
+    new Parser(generator).parse(json + ("query" -> changed)).get.map(_.title)
+  }
+
   /** The pages of the old answer, which the new answer must give too. */
   private def bothFormats(action: Action, name: String): Seq[Page] = {
     val oldPages = new Parser(action).parse(fixture(s"$name.v1"))
@@ -55,6 +69,24 @@ class FormatVersion2Spec extends Specification {
         ("Missing page", None, true),
         ("Example page", Some(101L), false)
       )
+    }
+
+    "give the pages in the order of the query, by pageids" in {
+      val pages = bothFormats(generator, "generator")
+      pages.map(_.title) === Seq("Missing B", "Missing A", "Alpha", "Beta", "Project:Gamma")
+    }
+
+    "keep the order of the pages array without pageids" in {
+      titlesWithPageIds(None) === arrayOrder
+    }
+
+    "keep the order of the pages array, losing no page, when pageids do not match" in {
+      // one too few, one too many, an unknown id, a repeated id, not a number
+      titlesWithPageIds(Some(Seq("-1", "-2", "502", "501"))) === arrayOrder
+      titlesWithPageIds(Some(Seq("-1", "-2", "502", "501", "503", "504"))) === arrayOrder
+      titlesWithPageIds(Some(Seq("-1", "-2", "502", "501", "999"))) === arrayOrder
+      titlesWithPageIds(Some(Seq("-1", "-2", "502", "502", "503"))) === arrayOrder
+      titlesWithPageIds(Some(Seq("-1", "502", "501", "503", "x"))) === arrayOrder
     }
 
     "read revisions with content, without slots" in {

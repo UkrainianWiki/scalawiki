@@ -49,7 +49,12 @@ class Parser(val action: Action) {
       case value                                   => value.as[JsObject].values
     }).map(_.asInstanceOf[JsObject])
 
-    jsons.flatMap { j =>
+    val ordered = pagesJson match {
+      case _: JsArray if queryChild == "pages" => inQueryOrder(json, jsons.toSeq)
+      case _                                   => jsons
+    }
+
+    ordered.flatMap { j =>
       queryChild match {
         case "pages"              => parsePage(j)
         case "allusers" | "users" => Some(parseUser(j, queryChild))
@@ -58,6 +63,26 @@ class Parser(val action: Action) {
         case _                    => parsePage(j)
       }
     }.toSeq
+  }
+
+  /** The pages of a `formatversion=2` array, which is sorted by page id, in the order the query
+    * found them: that of `query.pageids`, there with `indexpageids`. A page without `pageid` (a
+    * missing or invalid title) has a negative id there; such pages are in the array in the
+    * ascending order of those ids. Unless `pageids` and the pages match one to one, the array's
+    * order stays.
+    */
+  private def inQueryOrder(json: JsValue, pages: Seq[JsObject]): Seq[JsObject] = {
+    val ids = (json \ "query" \ "pageids")
+      .asOpt[Seq[String]]
+      .fold(Seq.empty[Long])(_.flatMap(_.toLongOption))
+    val (found, notFound) = pages.partition(_.keys.contains("pageid"))
+    val negativeIds = ids.filter(_ < 0).sorted
+    val byId = found.map(page => (page \ "pageid").as[Long] -> page).toMap ++
+      negativeIds.zip(notFound)
+
+    val oneToOne = ids.size == pages.size && negativeIds.size == notFound.size &&
+      byId.size == pages.size && ids.toSet == byId.keySet
+    if (oneToOne) ids.map(byId) else pages
   }
 
   private def hasErrors(jsonObj: JsObject): Boolean =
