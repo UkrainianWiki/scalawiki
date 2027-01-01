@@ -18,6 +18,9 @@ private[scalawiki] object WikiConfigs {
   /** The most requests in flight at once at one host. */
   val MaxConcurrent = 2
 
+  /** How long each attempt waits for an answer: a query over a large category can take minutes. */
+  private val ReadTimeout = 5.minutes
+
   /** The User-Agent of each request, as [[forSite]] says. */
   def userAgent(env: Map[String, String] = sys.env): String =
     UserAgentVariables.flatMap(variable(env, _)).headOption.getOrElse(DefaultUserAgent)
@@ -39,7 +42,8 @@ private[scalawiki] object WikiConfigs {
       userAgent = UserAgent(userAgent(env)),
       maxConcurrent = MaxConcurrent,
       writeInterval =
-        variable(env, WriteIntervalVariable).fold[FiniteDuration](Duration.Zero)(writeInterval)
+        variable(env, WriteIntervalVariable).fold[FiniteDuration](Duration.Zero)(writeInterval),
+      readTimeout = ReadTimeout
     )
 
   private def variable(env: Map[String, String], name: String): Option[String] =
