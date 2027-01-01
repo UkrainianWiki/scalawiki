@@ -273,7 +273,7 @@ object Statistics {
 
     // Track every wiki edit/upload so failures are logged and `main` can wait
     // for them all before shutting the process down.
-    WriteWatcher.enable(MwBot.system.log)
+    WriteWatcher.enable(LoggerFactory.getLogger(classOf[Statistics]))
     // Record heap/GC use so the final summary shows how much memory the run needed.
     MemoryStats.install()
 

@@ -1,6 +1,5 @@
 package org.scalawiki.wlx.stat
 
-import org.apache.pekko.event.NoLogging
 import org.scalawiki.ActionBot
 import org.scalawiki.dto.{Image, Namespace, Page, Revision, User}
 import org.scalawiki.dto.cmd.Action
@@ -9,6 +8,7 @@ import org.scalawiki.wlx.dto.{Contest, Monument}
 import org.scalawiki.wlx.stat.reports.AuthorsStat
 import org.scalawiki.wlx.{ImageDB, MonumentDB}
 import org.specs2.mutable.Specification
+import org.slf4j.helpers.NOPLogger
 
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -40,7 +40,7 @@ class AuthorsContributedSpec extends Specification {
       extends ActionBot {
     private val queue = new ConcurrentLinkedQueue[Seq[String]]()
     def requested: Seq[Seq[String]] = queue.asScala.toSeq
-    override def log = NoLogging
+    override def log = NOPLogger.NOP_LOGGER
     override def run(action: Action, context: Map[String, String], limit: Option[Long]): Future[Iterable[Page]] = {
       val params = action.pairs.toMap
       Future.successful(params.get("ususers") match {

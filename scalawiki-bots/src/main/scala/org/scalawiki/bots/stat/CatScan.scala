@@ -1,14 +1,12 @@
 package org.scalawiki.bots.stat
 
-import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.http.caching.LfuCache
-import org.apache.pekko.http.caching.scaladsl.Cache
 import org.scalawiki.MwBot
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.cmd.query.list._
 import org.scalawiki.dto.cmd.query.prop._
 import org.scalawiki.dto.cmd.query.{Generator, Query}
 import org.scalawiki.dto.{Namespace, Page}
+import org.scalawiki.util.FutureCache
 
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -20,9 +18,7 @@ import scala.concurrent.Future
 
 object CatScan {
 
-  val system = ActorSystem()
-
-  val cache: Cache[String, Set[String]] = LfuCache(using system)
+  val cache = new FutureCache[String, Set[String]]
 
   val total = Collections.newSetFromMap[String](new ConcurrentHashMap())
   val noUkWiki = Collections.newSetFromMap[String](new ConcurrentHashMap())
@@ -59,7 +55,7 @@ object CatScan {
     val countFuture = getCountCached(bot, title)
 
     countFuture.map { count =>
-      bot.system.log.info("Final count:" + count)
+      bot.log.info("Final count:" + count)
 
       //    SortedSet(total.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
 //        SortedSet(noUkWiki.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
@@ -71,7 +67,7 @@ object CatScan {
   }
 
   def getCount(bot: MwBot, title: String): Future[Set[String]] = {
-    bot.system.log.info(s"Enter: $title, cache size: ${cache.size}")
+    bot.log.info(s"Enter: $title, cache size: ${cache.size}")
     cache(
       title,
       { () =>
@@ -83,7 +79,7 @@ object CatScan {
     val subCats =
       catsWithLinks(title, namespaces = Set(Namespace.CATEGORY), bot).flatMap {
         pages =>
-          bot.system.log.info(s"Category $title has ${pages.size} subcats")
+          bot.log.info(s"Category $title has ${pages.size} subcats")
 
           val noUkCats = pages.filter(!_.langLinks.contains("uk")).map(_.title)
           noUkWikiCats.addAll(noUkCats.toSeq.asJava)
@@ -111,7 +107,7 @@ object CatScan {
 
           val processed = categories.addAndGet(1)
 
-          bot.system.log.info(
+          bot.log.info(
             s"Total is ${total.size}, processed = $processed (${processed * 100.0 / cache.size} %) Category $title has $size articles"
           )
 

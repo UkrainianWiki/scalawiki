@@ -1,8 +1,6 @@
 package org.scalawiki
 
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.event.LoggingAdapter
-import org.apache.pekko.http.caching.LfuCache
 import org.apache.pekko.http.scaladsl.model.Uri.Query
 import org.apache.pekko.http.scaladsl.model._
 import org.jsoup.Jsoup
@@ -11,6 +9,8 @@ import org.scalawiki.dto.{LoginResponse, MwException, Page, Site}
 import org.scalawiki.http.HttpClient
 import org.scalawiki.json.MwReads._
 import org.scalawiki.query.{DslQuery, PageQuery, SinglePageQuery}
+import org.scalawiki.util.FutureCache
+import org.slf4j.{Logger, LoggerFactory}
 import play.api.libs.json._
 
 import scala.concurrent.duration._
@@ -25,7 +25,7 @@ trait ActionBot {
       limit: Option[Long] = None
   ): Future[Iterable[Page]]
 
-  def log: LoggingAdapter
+  def log: Logger
 
 }
 
@@ -124,7 +124,7 @@ class MwBotImpl(
 
   def encodeTitle(title: String): String = MwUtils.normalize(title)
 
-  override def log: LoggingAdapter = system.log
+  override def log: Logger = LoggerFactory.getLogger(classOf[MwBotImpl])
 
   override def login(user: String, password: String): Future[String] = {
     require(user != null, "User is null")
@@ -135,7 +135,7 @@ class MwBotImpl(
     tryLogin(user, password).flatMap { loginResponse =>
       tryLogin(user, password, loginResponse.token).map { response =>
         if (response.result != "Success")
-          log.warning(
+          log.warn(
             s"$host login of $user failed: ${response.result}" +
               response.reason.fold("")(r => s" ($r)")
           )
@@ -230,7 +230,7 @@ class MwBotImpl(
       .run(limit = limit)
       .map(_.allPages)
       .recover { case t: Throwable =>
-        log.error(t, s"Error ${t.getMessage} running action" + action)
+        log.error(s"Error ${t.getMessage} running action" + action, t)
         throw t
       }
   }
@@ -257,11 +257,11 @@ class MwBotImpl(
         // event on a long run doesn't read as a failure. Throttling stays at
         // WARN so the operator sees it; conflicts / token refresh are routine.
         if (exception.transient && exception.code != "badtoken")
-          log.warning(s"mediawiki ${exception.code}: ${exception.info} — backing off")
+          log.warn(s"mediawiki ${exception.code}: ${exception.info} — backing off")
         else if (exception.expected)
           log.info(s"mediawiki ${exception.code}: ${exception.info}")
         else
-          log.error(exception, "mediawiki error")
+          log.error("mediawiki error", exception)
         throw exception
       }
     }
@@ -341,8 +341,6 @@ class MwBotImpl(
 
 object MwBot {
 
-  import org.apache.pekko.http.caching.scaladsl.Cache
-
   import scala.concurrent.ExecutionContext.Implicits.global
   import scala.concurrent._
 
@@ -368,7 +366,7 @@ object MwBot {
     bot
   }
 
-  val cache: Cache[String, MwBot] = LfuCache(using system)
+  val cache: FutureCache[String, MwBot] = new FutureCache
 
   def fromHost(
       host: String,
