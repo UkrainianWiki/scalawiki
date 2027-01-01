@@ -17,17 +17,15 @@
 package spray.util
 package pimps
 
-import org.apache.pekko.util.Timeout
-
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Future}
 
 class PimpedFuture[+A](underlying: Future[A]) {
 
-  def await(implicit timeout: Timeout = 1.minute): A =
-    Await.result(underlying, timeout.duration)
+  def await(implicit timeout: Duration = 1.minute): A =
+    Await.result(underlying, timeout)
 
-  def ready(implicit timeout: Timeout = 1.minute): Future[A] =
-    Await.ready(underlying, timeout.duration)
+  def ready(implicit timeout: Duration = 1.minute): Future[A] =
+    Await.ready(underlying, timeout)
 
 }

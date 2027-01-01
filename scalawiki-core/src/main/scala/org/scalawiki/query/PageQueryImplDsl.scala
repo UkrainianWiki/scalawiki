@@ -196,7 +196,7 @@ class PageQueryImplDsl(
         }
         .recoverWith {
           case e: MwException if e.code == "badtoken" && token.isEmpty =>
-            bot.log.warning(
+            bot.log.warn(
               s"${bot.host} edit page: $page: stale CSRF token, refreshing"
             )
             bot.invalidateToken()

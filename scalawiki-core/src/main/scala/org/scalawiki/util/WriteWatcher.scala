@@ -1,6 +1,6 @@
 package org.scalawiki.util
 
-import org.apache.pekko.event.LoggingAdapter
+import org.slf4j.Logger
 
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
@@ -40,7 +40,7 @@ object WriteWatcher {
     sys.props.get("scalawiki.write.maxConcurrent").flatMap(s => scala.util.Try(s.toInt).toOption).filter(_ > 0).getOrElse(4)
 
   @volatile private var enabled = false
-  @volatile private var logger: Option[LoggingAdapter] = None
+  @volatile private var logger: Option[Logger] = None
 
   private val queue = new ConcurrentLinkedQueue[() => Unit]()
 
@@ -58,7 +58,7 @@ object WriteWatcher {
 
   /** Start gating and tracking wiki writes. `log`, if given, receives failure
     * and summary messages; otherwise they go to stderr. */
-  def enable(log: LoggingAdapter = null): Unit = {
+  def enable(log: Logger = null): Unit = {
     enabled = true
     logger = Option(log)
   }
@@ -172,7 +172,7 @@ object WriteWatcher {
         case Failure(e) =>
           failures.put(id, (desc, e))
           logger match {
-            case Some(l) => l.error(e, s"wiki write failed: $desc")
+            case Some(l) => l.error(s"wiki write failed: $desc", e)
             case None =>
               Console.err.println(s"[WriteWatcher] wiki write failed: $desc")
               e.printStackTrace()
@@ -269,7 +269,7 @@ object WriteWatcher {
 
   private def emit(warn: Boolean, msg: String): Unit =
     logger match {
-      case Some(l) => if (warn) l.warning(msg) else l.info(msg)
+      case Some(l) => if (warn) l.warn(msg) else l.info(msg)
       case None    => Console.err.println(s"[WriteWatcher] $msg")
     }
 }
