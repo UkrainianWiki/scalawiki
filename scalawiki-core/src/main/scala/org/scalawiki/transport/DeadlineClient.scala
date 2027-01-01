@@ -8,6 +8,7 @@ import java.util.Optional
 import java.util.concurrent.{
   CompletableFuture,
   Executor,
+  ScheduledExecutorService,
   ScheduledFuture,
   ScheduledThreadPoolExecutor,
   TimeUnit
@@ -24,8 +25,11 @@ import scala.concurrent.duration.FiniteDuration
   * `sendAsync` is there, with a body given as an `InputStream`, as sttp uses it; that is enough for
   * its `HttpClientFutureBackend`.
   */
-private[transport] final class DeadlineClient(delegate: HttpClient, deadline: FiniteDuration)
-    extends HttpClient {
+private[transport] final class DeadlineClient(
+    delegate: HttpClient,
+    deadline: FiniteDuration,
+    timer: ScheduledExecutorService = DeadlineClient.timer
+) extends HttpClient {
   import DeadlineClient._
 
   override def sendAsync[T](
@@ -38,7 +42,7 @@ private[transport] final class DeadlineClient(delegate: HttpClient, deadline: Fi
       handler: BodyHandler[T],
       pushPromise: PushPromiseHandler[T]
   ): CompletableFuture[HttpResponse[T]] = {
-    val exchange = new Exchange[T](deadline)
+    val exchange = new Exchange[T](deadline, timer)
     exchange.start(delegate.sendAsync(request, exchange.watching(handler), pushPromise))
   }
 
@@ -56,9 +60,10 @@ private[transport] final class DeadlineClient(delegate: HttpClient, deadline: Fi
   override def executor: Optional[Executor] = delegate.executor
 }
 
-private object DeadlineClient {
+private[transport] object DeadlineClient {
 
-  private val timer = {
+  /** Ends the exchanges of every client that is given no timer of its own. */
+  val timer: ScheduledExecutorService = {
     val executor = new ScheduledThreadPoolExecutor(
       1,
       (work: Runnable) => {
@@ -71,7 +76,7 @@ private object DeadlineClient {
     executor
   }
 
-  private final class Exchange[T](deadline: FiniteDuration) {
+  private final class Exchange[T](deadline: FiniteDuration, timer: ScheduledExecutorService) {
 
     /** What the caller waits for: unlike the client's own future it can fail with our error. */
     private val result = new CompletableFuture[HttpResponse[T]]

@@ -5,6 +5,7 @@ import sttp.client4.httpclient.HttpClientFutureBackend
 
 import java.net.http.HttpClient
 import java.time.{Duration => JavaDuration}
+import java.util.concurrent.ScheduledExecutorService
 import scala.concurrent.duration._
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -21,14 +22,17 @@ private[scalawiki] object JavaBackend {
     *   how long one exchange may take, from its sending to the end of its body; one that takes
     *   longer is ended and fails with sttp's `TimeoutException`
     */
-  def apply(deadline: FiniteDuration = 5.minutes)(implicit
-      ec: ExecutionContext
+  def apply(deadline: FiniteDuration = 5.minutes)(implicit ec: ExecutionContext): Backend[Future] =
+    withTimer(deadline, DeadlineClient.timer)
+
+  private[transport] def withTimer(deadline: FiniteDuration, timer: ScheduledExecutorService)(
+      implicit ec: ExecutionContext
   ): Backend[Future] = {
     val client = HttpClient
       .newBuilder()
       .followRedirects(HttpClient.Redirect.NEVER) // sttp follows them
       .connectTimeout(ConnectTimeout)
       .build()
-    HostLimit(HttpClientFutureBackend.usingClient(new DeadlineClient(client, deadline)))
+    HostLimit(HttpClientFutureBackend.usingClient(new DeadlineClient(client, deadline, timer)))
   }
 }
