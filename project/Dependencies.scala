@@ -27,6 +27,7 @@ object Dependencies {
   val ProgressBarV = "0.10.1"
   val Slf4jV = "2.0.16"
   val SwcEngineV = "3.1.9"
+  val TestcontainersV = "2.0.5"
   val TypesafeConfigV = "1.4.3"
 
   // Bintray (Scalaz, rick-beton, softprops) and JCenter shut down in 2021-2022;

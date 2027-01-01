@@ -35,3 +35,23 @@ jobs:
       # Live-wiki specs stay skipped: no -Dscalawiki.live=true here.
       - name: Build and Test
         run: sbt -v test
+
+  # Bots and writes against a MediaWiki in Docker, which the specs start and remove themselves.
+  # Anonymous, like the job above: the wiki's accounts are made in the container when it starts.
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    name: container tests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Setup JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: sbt
+      - name: Install sbt
+        uses: sbt/setup-sbt@ecad189dd245444b9ae0a0cd5922fd938b88906f # v1.5.12
+      - name: Container tests
+        run: sbt -v -Dscalawiki.container=true "testOnly *ContainerSpec"
