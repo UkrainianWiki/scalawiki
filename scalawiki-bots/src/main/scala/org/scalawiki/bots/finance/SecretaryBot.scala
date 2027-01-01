@@ -4,7 +4,8 @@ import org.scalawiki.WithBot
 import org.scalawiki.query.QueryLibrary
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 object SecretaryBot extends WithBot with QueryLibrary {
 
@@ -22,8 +23,9 @@ object SecretaryBot extends WithBot with QueryLibrary {
   }
 
   def main(args: Array[String]): Unit = {
-    fetchResolutions().map { res =>
+    val saved = fetchResolutions().map { res =>
       Resolution.saveHtml("resolutions.html", res)
     }
+    Await.result(saved, Duration.Inf)
   }
 }

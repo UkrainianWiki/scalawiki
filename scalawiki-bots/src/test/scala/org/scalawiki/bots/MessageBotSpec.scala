@@ -3,11 +3,17 @@ package org.scalawiki.bot
 import java.time.{ZoneOffset, ZonedDateTime}
 
 import com.typesafe.config.ConfigFactory
+import org.scalawiki.MwBot
 import org.scalawiki.bots.{Message, MessageBot}
+import org.scalawiki.dto.User
 import org.scalawiki.time.TimeRange
+import org.scalawiki.util.{HttpStub, MockBotSpec}
 import org.specs2.mutable.Specification
+import spray.util.pimpFuture
 
-class MessageBotSpec extends Specification {
+import scala.concurrent.{Future, Promise}
+
+class MessageBotSpec extends Specification with MockBotSpec {
 
   val cfgStr =
     """message = {
@@ -59,4 +65,35 @@ class MessageBotSpec extends Specification {
 
   }
 
+  "notifyUsers" should {
+    "send the other mails when one is refused, and wait for the messages" in {
+      def emailUser(user: String) =
+        Map(
+          "action" -> "emailuser",
+          "target" -> user,
+          "subject" -> "mail subject",
+          "text" -> "mail body",
+          "token" -> "cafebabe"
+        )
+      val refusal = """{"errors":[{"code":"usermaildisabled","text":"no mail"}]}"""
+      val (wikiBot, backend) = scriptedBot()(
+        HttpStub.token("cafebabe").step,
+        HttpStub(emailUser("ExampleUser"), refusal).step,
+        HttpStub(emailUser("ExampleUser2"), """{"emailuser":{"result":"Success"}}""").step
+      )
+      val messages = Promise[Unit]()
+      val messageBot = new MessageBot(defaultConfig) {
+        override implicit lazy val bot: MwBot = wikiBot
+        override def messageUsers(users: Iterable[User], msg: Message): Future[Unit] =
+          messages.future
+      }
+
+      val notified = messageBot.notifyUsers(Nil, Set("ExampleUser", "ExampleUser2"))
+
+      backend.assertExhausted() must not(throwA[Throwable])
+      notified.isCompleted must beFalse
+      messages.success(())
+      notified.await === (())
+    }
+  }
 }

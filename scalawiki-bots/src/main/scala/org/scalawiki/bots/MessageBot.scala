@@ -7,11 +7,13 @@ import org.scalawiki.dto.{Namespace, Page, User}
 import org.scalawiki.query.QueryLibrary
 import org.scalawiki.time.TimeRange
 import org.scalawiki.util.ConfigReads.optLocalDate
+import org.scalawiki.util.Settled
 import org.scalawiki.{ActionLibrary, MwBot}
 
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.duration.Duration
 import scala.concurrent.{Await, Future}
+import scala.util.Try
 
 case class Message(subject: String, body: String)
 
@@ -81,11 +83,16 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
       val mailedBefore = FileUtils.read("emails.txt")
       val userNames = withEmail.flatMap(_.name).toSet -- mailedBefore.toSet
 
-      val messages = messageUsers(withoutEmail, talkPageMessage)
-
-      mailUsers(userNames, mail)
-      messages
+      notifyUsers(withoutEmail, userNames)
     }
+  }
+
+  /** Completes when every message is saved and every mail is sent, or has failed. */
+  def notifyUsers(toMessage: Iterable[User], toMail: Set[String]): Future[Unit] = {
+    val messages = messageUsers(toMessage, talkPageMessage)
+
+    mailUsers(toMail, mail)
+    messages
   }
 
   def logUsers(
@@ -99,18 +106,18 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
   }
 
   def messageUsers(withoutEmail: Iterable[User], msg: Message): Future[Unit] =
-    Future
-      .traverse(withoutEmail) { u =>
-        val username = u.name.get
-        message(username, msg.subject, msg.body).recover { case e =>
-          println(s" $username: $e")
-        }
+    Settled
+      .traverse(withoutEmail.map(_.name.get))(message(_, msg.subject, msg.body))
+      .map { results =>
+        Settled.report(results)
+        ()
       }
-      .map(_ => ())
 
+  /** Sends the mails one after another; a refused one is printed and does not stop the rest. */
   def mailUsers(toMail: Set[String], mail: Message): Unit = {
     toMail.foreach { username =>
-      val result = email(username, mail.subject, mail.body.format(username))
+      val result = Try(email(username, mail.subject, mail.body.format(username)))
+        .fold(identity, identity)
       println(s" $username: $result")
     }
   }

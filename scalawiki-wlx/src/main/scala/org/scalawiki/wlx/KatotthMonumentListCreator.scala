@@ -1,6 +1,7 @@
 package org.scalawiki.wlx
 
 import org.scalawiki.MwBot
+import org.scalawiki.util.Settled
 import org.scalawiki.dto.markup.Table
 import org.scalawiki.wlx.dto.{
   AdmDivision,
@@ -50,19 +51,24 @@ object KatotthMonumentListCreator {
 
     val (mapped, unmapped) = sequence.partition(_.katotth.nonEmpty)
     val grouped = groupByAdm(mapped)
-    val reported = reportUnmapped(
-      monumentDB,
-      unmapped
-        .filter(_.koatuu.nonEmpty)
-        .filterNot(_.koatuu.contains("80"))
-        .filterNot(_.koatuu.contains("85"))
+    val reports = Seq[(String, () => Future[Any])](
+      "unknown places" -> (() => Output.unknownPlaces(monumentDB)),
+      "unmapped places" -> (() =>
+        reportUnmapped(
+          monumentDB,
+          unmapped
+            .filter(_.koatuu.nonEmpty)
+            .filterNot(_.koatuu.contains("80"))
+            .filterNot(_.koatuu.contains("85"))
+        )
+      )
     )
 
     val citiRegions = Set("51100370000040590", "12080090000039979")
     val village1Regions = Set("51100390000087217", "59080130000022249")
     val village2Regions = Set("12080110000055958", "59080150000013842")
 
-    val created = Future.sequence(grouped.map { case (adm, k2k) =>
+    val pages = grouped.toSeq.flatMap { case (adm, k2k) =>
       if (
         !Set("Автономна Республіка Крим", "Київ", "Севастополь")
           .contains(adm.namesList.tail.head)
@@ -119,7 +125,7 @@ object KatotthMonumentListCreator {
         }
         val bySubPage = monuments.groupBy(monumentPage)
 
-        val subPageFutures = bySubPage.map { case (page, pageMonuments) =>
+        bySubPage.toSeq.map { case (page, pageMonuments) =>
           val koatuuPages = pageMonuments.map(_.page).distinct.sorted
           val pageText = header + pageMonuments
             .map(_.asWiki(Some("WLM-рядок")))
@@ -133,12 +139,15 @@ object KatotthMonumentListCreator {
             println(s" $page ${pageText.length}")
           }
           // Future.successful()
-          ukWiki.page(page).edit(pageText)
+          page -> (() => ukWiki.page(page).edit(pageText))
         }
-        Future.sequence(subPageFutures)
-      } else Future.sequence(Seq(Future.successful(())))
-    })
-    Await.result(reported.zip(created), Duration.Inf)
+      } else Nil
+    }
+    val saved = Settled.traverse(reports ++ pages) { case (_, save) => save() }
+    val results = Await.result(saved, Duration.Inf)
+
+    val status = Settled.report(results.map { case ((page, _), result) => page -> result })
+    if (status != 0) System.exit(status)
   }
 
   def groupByAdm(
@@ -160,7 +169,6 @@ object KatotthMonumentListCreator {
   }
 
   def reportUnmapped(mDb: MonumentDB, sequence: Seq[Koatuu2Katotth]) = {
-    Output.unknownPlaces(mDb)
     val byKoatuu = sequence
       .map { k2k =>
         k2k.koatuu.get -> k2k.monumentIds
