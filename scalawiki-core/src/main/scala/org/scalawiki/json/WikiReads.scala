@@ -21,6 +21,18 @@ import play.api.libs.json.{
   */
 trait WikiReads[T] extends Reads[T] {}
 
+object WikiReads {
+
+  /** A boolean of an API answer, by value: `""` (`formatversion=1`) and `true`
+    * (`formatversion=2`) are on; `false` and an absent field are off.
+    */
+  def flag(name: String): Reads[Boolean] =
+    (__ \ name).readNullable[JsValue].map {
+      case Some(JsString("") | JsBoolean(true)) => true
+      case _                                    => false
+    }
+}
+
 abstract class WikiResponseReads[T]() {
   val TIMESTAMP_PATTERN = "yyyy-MM-dd'T'HH:mm:ss'Z'"
   val df =
@@ -85,7 +97,7 @@ case class PageReads() extends WikiResponseReads with WikiReads[Page] {
     (__ \ "pageid").readNullable[Long] ~
       (__ \ "ns").readNullable[Int] ~
       (__ \ "title").read[String] ~
-      (__ \ "missing").readNullable[String].map(_.isDefined) ~
+      WikiReads.flag("missing") ~
       (__ \ "subjectid").readNullable[Long] ~
       (__ \ "talkid").readNullable[Long] ~
       (__ \ "invalidreason").readNullable[String]
@@ -104,8 +116,8 @@ case class UserReads() extends WikiResponseReads with WikiReads[User] {
       (__ \ "editcount").readNullable[Long] ~
       (__ \ "registration").readNullable[ZonedDateTime](using zonedDateTimeReads) ~
       (__ \ "blockid").readNullable[Long].map(_.map(_ => true)) ~
-      (__ \ "emailable").readNullable[String].map(_.map(_ => true)) ~
-      (__ \ "missing").readNullable[String].map(_.isDefined)
+      WikiReads.flag("emailable").map(Option.when(_)(true)) ~
+      WikiReads.flag("missing")
   )(
     User.apply(
       _: Option[Long],
@@ -138,7 +150,11 @@ case class RevisionRead(override val pageId: Option[Long])
       )(Contributor.apply) ~
       (__ \ "timestamp").readNullable[ZonedDateTime](using zonedDateTimeReads) ~
       (__ \ "comment").readNullable[String] ~
-      (__ \\ "*").readNullable[String] ~
+      // the text is under `content` in the new format, under `*` in the old one
+      (
+        (__ \\ "content").readNullable[String] ~
+          (__ \\ "*").readNullable[String]
+      )(_ orElse _) ~
       (__ \ "size").readNullable[Long] ~
       (__ \ "sha1").readNullable[String] // ~
       // Reads.pure[Option[Long]](None) // textId

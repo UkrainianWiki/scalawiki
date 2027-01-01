@@ -1,0 +1,8 @@
+{"batchcomplete": true, "query": {"pages": [
+  {"pageid": 101, "ns": 0, "title": "Example page", "revisions": [
+    {"revid": 12, "parentid": 11, "user": "ExampleUser", "userid": 7,
+     "timestamp": "2020-01-02T03:04:05Z",
+     "slots": {"main": {"contentmodel": "wikitext", "contentformat": "text/x-wiki",
+       "content": "Slot text"}}}
+  ]}
+]}}

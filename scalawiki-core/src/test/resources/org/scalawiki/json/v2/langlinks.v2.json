@@ -1,0 +1,4 @@
+{"batchcomplete": true, "query": {"pages": [
+  {"pageid": 101, "ns": 0, "title": "Example page", "langlinks": [
+    {"lang": "de", "title": "Beispiel"}, {"lang": "uk", "title": "Приклад"}]}
+]}}

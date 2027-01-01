@@ -1,0 +1,5 @@
+{"batchcomplete": "", "query": {"usercontribs": [
+  {"userid": 7, "user": "ExampleUser", "pageid": 101, "revid": 12, "parentid": 11, "ns": 0,
+   "title": "Example page", "timestamp": "2020-01-02T03:04:05Z", "minor": "", "top": "",
+   "comment": "second", "size": 11}
+]}}

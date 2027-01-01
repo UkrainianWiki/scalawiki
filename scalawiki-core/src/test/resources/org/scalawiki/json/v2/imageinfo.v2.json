@@ -1,0 +1,9 @@
+{"batchcomplete": true, "query": {"pages": [
+  {"pageid": 201, "ns": 6, "title": "File:Example.jpg", "imagerepository": "local",
+   "imageinfo": [{"timestamp": "2020-01-02T03:04:05Z", "user": "ExampleUser", "size": 2048, "width": 640, "height": 480,
+     "url": "https://upload.example.org/Example.jpg",
+     "descriptionurl": "https://example.org/wiki/File:Example.jpg",
+     "metadata": [{"name": "Model", "value": "Example Camera"}, {"name": "ISOSpeedRatings", "value": 100},
+       {"name": "Software", "value": [{"name": 0, "value": "Example"}]}],
+     "mime": "image/jpeg", "mediatype": "BITMAP"}]}
+]}}

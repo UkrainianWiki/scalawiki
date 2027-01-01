@@ -1,0 +1,4 @@
+{"batchcomplete": "", "query": {"pages": {
+  "101": {"pageid": 101, "ns": 0, "title": "Example page", "links": [
+    {"ns": 0, "title": "Linked page"}, {"ns": 4, "title": "Project:Linked"}]}
+}}}

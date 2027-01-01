@@ -1,0 +1,2 @@
+{"errors": [{"code": "maxlag", "text": "Waiting for a database server: 6 seconds lagged.",
+   "module": "main"}], "docref": "See https://example.org/w/api.php for API usage."}

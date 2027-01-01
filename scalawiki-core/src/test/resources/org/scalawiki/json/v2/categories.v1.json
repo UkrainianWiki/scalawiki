@@ -1,0 +1,4 @@
+{"batchcomplete": "", "query": {"pages": {
+  "101": {"pageid": 101, "ns": 0, "title": "Example page", "categories": [
+    {"ns": 14, "title": "Category:First"}, {"ns": 14, "title": "Category:Second"}]}
+}}}
