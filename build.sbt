@@ -11,6 +11,17 @@ ThisBuild / Test / javaOptions ++= {
   Seq(s"-Dscalawiki.anonymous=$anonymous") ++ sys.props.get("scalawiki.live").map(v => s"-Dscalawiki.live=$v")
 }
 
+// The container specs (bots and writes against a MediaWiki in Docker) run only with
+// -Dscalawiki.container=true. The test JVM then knows no host but localhost, so that nothing it
+// runs, a bot with a wiki's address built in least of all, can reach a real wiki.
+ThisBuild / Test / javaOptions ++= {
+  val hosts =
+    (ThisBuild / baseDirectory).value / "scalawiki-core/src/test/resources/container/hosts"
+  if (sys.props.get("scalawiki.container").contains("true"))
+    Seq("-Dscalawiki.container=true", s"-Djdk.net.hosts.file=$hosts")
+  else Nil
+}
+
 // UTF-8 stdout/stderr so Cyrillic in reports/tests isn't mangled to '?'.
 ThisBuild / Test / javaOptions ++= Seq(
   "-Dfile.encoding=UTF-8",
@@ -137,7 +148,8 @@ lazy val core = withMediawiki4s(Project("scalawiki-core", file("scalawiki-core")
       "javax.xml.bind" % "jaxb-api" % "2.3.1",
       "de.fau.cs.osr.ptk" % "ptk-common" % "3.0.8",
       Library.Commons.codec,
-      "org.jsoup" % "jsoup" % JSoupV
+      "org.jsoup" % "jsoup" % JSoupV,
+      "org.testcontainers" % "testcontainers" % TestcontainersV % Test
     )
   })
 
