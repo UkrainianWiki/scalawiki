@@ -38,6 +38,14 @@ class EmailSpec extends Specification with MockBotSpec {
       }
     }
 
+    "fail when the wiki could not hand it over" in {
+      val failed = """{"emailuser":{"result":"Failure",
+                     |"errors":[{"code":"php-mail-error","text":"no server"}]}}""".stripMargin
+      send(getBot(HttpStub.token("t"), HttpStub(email, failed))) must throwA[MwException].like {
+        case e: MwException => (e.code, e.info) === ("php-mail-error", "no server")
+      }
+    }
+
     "not be sent again when it may have gone out" in {
       val unknown =
         Seq(Reply.fail(new SocketException("reset")), Reply.status(503), Reply.json("<html>"))
