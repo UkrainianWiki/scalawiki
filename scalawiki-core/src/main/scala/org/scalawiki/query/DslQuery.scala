@@ -8,14 +8,6 @@ import org.scalawiki.json.Parser
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
-case class QueryProgress(
-    pages: Long,
-    done: Boolean,
-    action: Action,
-    bot: MwBot,
-    context: Map[String, String] = Map.empty
-)
-
 class DslQuery(
     val action: Action,
     val bot: MwBot,
@@ -67,7 +59,7 @@ class DslQuery(
         case Failure(mwEx: MwException) =>
           val withParams = mwEx.copy(params = params.toMap)
           if (withParams.expected)
-            bot.log.warning(s"${bot.host} ${withParams.code}: ${withParams.info}")
+            bot.log.warn(s"${bot.host} ${withParams.code}: ${withParams.info}")
           else
             bot.log.error(s"${bot.host} exception $withParams, body: $body")
           Future.failed(withParams)
@@ -88,9 +80,5 @@ class DslQuery(
     } else {
       bot.log.info(s"${bot.host} pages: $pages action: $action.pairs")
     }
-
-    val progress = new QueryProgress(pages, done, action, bot, context)
-
-    bot.system.eventStream.publish(progress)
   }
 }

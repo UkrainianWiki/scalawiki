@@ -1,12 +1,12 @@
 package org.scalawiki.wlx.query
 
-import org.apache.pekko.event.NoLogging
 import org.scalawiki.ActionBot
 import org.scalawiki.dto.{Image, Page, Revision}
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.util.AsyncGate
 import org.scalawiki.wlx.dto.Contest
 import org.specs2.mutable.Specification
+import org.slf4j.helpers.NOPLogger
 
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
@@ -20,7 +20,7 @@ class ImageQueryApiSpec extends Specification {
     val active = new AtomicInteger()
     val peak = new AtomicInteger()
     val calls = new AtomicInteger()
-    override def log = NoLogging
+    override def log = NOPLogger.NOP_LOGGER
     override def run(action: Action, context: Map[String, String], limit: Option[Long]): Future[Iterable[Page]] = {
       val ids = action.pairs.find(_._1 == "pageids").get._2.split("\\|").map(_.toLong).toSeq
       val count = active.incrementAndGet()
@@ -73,7 +73,7 @@ class ImageQueryApiSpec extends Specification {
       val existing = (1L to 120L).filterNot(Set(7L, 99L)).toSet
       val asked = new LinkedBlockingQueue[Seq[Long]]()
       val bot = new ActionBot {
-        override def log = NoLogging
+        override def log = NOPLogger.NOP_LOGGER
         override def run(action: Action, context: Map[String, String], limit: Option[Long]): Future[Iterable[Page]] = {
           val ids = action.pairs.find(_._1 == "pageids").get._2.split("\\|").map(_.toLong).toSeq
           asked.add(ids)
@@ -91,7 +91,7 @@ class ImageQueryApiSpec extends Specification {
   // the image query sees only the latest version; the history query lists all of them, newest first
   class HistoryBot(text: String, history: Seq[String], templates: Map[String, String] = Map.empty) extends ActionBot {
     val historyRequests = new AtomicInteger()
-    override def log = NoLogging
+    override def log = NOPLogger.NOP_LOGGER
     override def run(action: Action, context: Map[String, String], limit: Option[Long]): Future[Iterable[Page]] =
       Future.successful {
         val titles = action.pairs.toMap.get("titles")
