@@ -7,7 +7,6 @@ import org.specs2.specification.core.Fragments
 import org.specs2.specification.create.FragmentsFactory
 
 trait StubServer extends BeforeAfterEach with FragmentsFactory {
-  val Port = 8080
   val Host = "localhost"
   val Protocol = "http"
 
@@ -15,8 +14,11 @@ trait StubServer extends BeforeAfterEach with FragmentsFactory {
 
   var mockServer: ClientAndServer = uninitialized
 
+  /** The free port that the server of this example has taken. */
+  def Port: Int = mockServer.getLocalPort
+
   override def before: Fragments = Fragments(fragmentFactory.step {
-    mockServer = startClientAndServer(Port)
+    mockServer = startClientAndServer(0)
   })
 
   override def after: Fragments = Fragments(fragmentFactory.step {
