@@ -15,7 +15,12 @@ private[scalawiki] object WikiConfigs {
 
   private val DefaultUserAgent = "ScalaWiki/0.8 (https://github.com/UkrainianWiki/scalawiki)"
 
-  private val MaxConcurrent = 2
+  /** The most requests in flight at once at one host. */
+  val MaxConcurrent = 2
+
+  /** The User-Agent of each request, as [[forSite]] says. */
+  def userAgent(env: Map[String, String] = sys.env): String =
+    UserAgentVariables.flatMap(variable(env, _)).headOption.getOrElse(DefaultUserAgent)
 
   /** The configuration of the site's wiki. From `env`:
     *
@@ -28,16 +33,17 @@ private[scalawiki] object WikiConfigs {
     * @throws IllegalArgumentException
     *   when the write interval is not a number of seconds, zero or more
     */
-  def forSite(site: Site, env: Map[String, String] = sys.env): WikiConfig = {
-    def variable(name: String): Option[String] = env.get(name).filter(_.trim.nonEmpty)
-
+  def forSite(site: Site, env: Map[String, String] = sys.env): WikiConfig =
     WikiConfig(
       endpoint = Uri.unsafeParse(s"${site.protocol}://${site.domain}${site.portStr}${site.scriptPath}/api.php"),
-      userAgent = UserAgent(UserAgentVariables.flatMap(variable).headOption.getOrElse(DefaultUserAgent)),
+      userAgent = UserAgent(userAgent(env)),
       maxConcurrent = MaxConcurrent,
-      writeInterval = variable(WriteIntervalVariable).fold[FiniteDuration](Duration.Zero)(writeInterval)
+      writeInterval =
+        variable(env, WriteIntervalVariable).fold[FiniteDuration](Duration.Zero)(writeInterval)
     )
-  }
+
+  private def variable(env: Map[String, String], name: String): Option[String] =
+    env.get(name).filter(_.trim.nonEmpty)
 
   private def writeInterval(value: String): FiniteDuration =
     value.trim.toIntOption
