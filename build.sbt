@@ -141,8 +141,7 @@ lazy val core = withMediawiki4s(Project("scalawiki-core", file("scalawiki-core")
       "de.fau.cs.osr.ptk" % "ptk-common" % "3.0.8",
       Library.Commons.codec,
       "org.jsoup" % "jsoup" % JSoupV,
-      "com.softwaremill.retry" %% "retry" % RetryV,
-      "org.rogach" %% "scallop" % ScallopV
+      "com.softwaremill.retry" %% "retry" % RetryV
     )
   })
   .dependsOn(`http-extensions`)
@@ -187,7 +186,8 @@ lazy val wlx = Project("scalawiki-wlx", file("scalawiki-wlx"))
     libraryDependencies ++= Seq(
       "org.jfree" % "jfreechart" % JFreeChartV,
       "com.github.tototoshi" %% "scala-csv" % ScalaCsvV,
-      "me.tongfei" % "progressbar" % ProgressBarV
+      "me.tongfei" % "progressbar" % ProgressBarV,
+      "org.rogach" %% "scallop" % ScallopV
     ),
     assembly / mainClass := Some("org.scalawiki.wlx.stat.Statistics")
   )

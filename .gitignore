@@ -86,6 +86,6 @@ native
 # scripts/profiling/mem-profile.ps1 results (JFR recordings, GC logs, heap histograms)
 /profiling-out/
 
-# CachedBot filesystem request cache (see cache/CachedBot.scala) -- also lands
-# under a module dir (scalawiki-wlx/) when a forked test builds one
+# The request cache of older versions: older checkouts and old jars still write it,
+# also under a module dir (scalawiki-wlx/) from their forked tests
 http-cache/

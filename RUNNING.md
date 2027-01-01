@@ -83,8 +83,8 @@ CI or when both streams are redirected it degrades to periodic progress lines in
 ## Image CSV cache
 
 By default the stats engine keeps a second-tier cache of contest images as CSV
-files under a **`csv-cache/`** directory in the working directory (above the
-lower-level `http-cache/` request cache):
+files under a **`csv-cache/`** directory in the working directory. It is the only
+cache: what the CSVs don't hold is fetched from the wiki in each run.
 
 ```
 csv-cache/wlm-ua-2015-images.csv   # one per past contest year
@@ -92,10 +92,8 @@ csv-cache/wlm-ua-2026-images.csv   # current year (incrementally synced)
 csv-cache/wlm-ua-all-images.csv    # all-time DB's images in no per-year CSV (the all-time DB = per-year images + these), when a year range / rating run needs it
 ```
 
-* **First run** builds them from the wiki queries (whose raw responses land in
-  `http-cache/`).
-* **Later runs** read the CSVs directly and skip the slow sequential JSON parse
-  of the cached API responses.
+* **First run** builds them from the wiki queries.
+* **Later runs** read the CSVs directly instead of fetching those files again.
 * **The current contest year** is *incrementally synced* on every run: a cheap
   sweep of the category returns each file's id **and its latest revision id +
   timestamp**. New ids have their metadata pulled and appended; ids whose
@@ -137,7 +135,7 @@ Flags:
 
 | flag                   | effect                                                            |
 |------------------------|------------------------------------------------------------------|
-| `--no-csv-cache`       | disable entirely; always fetch/parse from the wiki (`http-cache/` request cache still applies) |
+| `--no-csv-cache`       | disable entirely; always fetch/parse from the wiki |
 | `--csv-cache-dir DIR`  | use `DIR` instead of `csv-cache`                                  |
 | `--csv-cache-refresh`  | ignore existing CSV caches this run and overwrite them            |
 | `--csv-cache-resync`   | re-check past years + all-images against the wiki (id+revision sweep); refetch only changed rows, drop deleted |
@@ -280,6 +278,9 @@ scalawiki/
 contact; the new default names only the project page, so without the variable the bot
 sends no operator contact.
 
+A jar without the request cache neither writes `http-cache/` nor prunes it (`wlx-daily.sh`
+no longer does): the server's operator can delete the folder once the new jar is deployed.
+
 Use a bot password (`Special:BotPasswords`) made for the server alone, with only
 the edit grants, so it can be revoked without touching other setups. Try it with
 `./wlx-daily.sh --dry-run` (output under `dry-run/`), then add to `crontab -e`:
@@ -419,6 +420,6 @@ Two things have to speak UTF-8: the JVM's stdout and the console.
   has no Cyrillic glyphs and shows boxes.
 
 Config files (`wlm_ua.conf`, `wle_ua.conf`, KOATUU/KATOTTH data, etc.) are
-bundled inside the jar. Output `*.wiki` / `*.png` files and the `csv-cache/` /
-`http-cache/` directories are written to the current working directory, so run
+bundled inside the jar. Output `*.wiki` / `*.png` files and the `csv-cache/`
+directory are written to the current working directory, so run
 from wherever you want the artifacts to land.

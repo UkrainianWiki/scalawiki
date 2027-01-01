@@ -2,7 +2,6 @@ package org.scalawiki.bots.stat
 
 import org.scalawiki.MwBot
 import org.scalawiki.bots.FileUtils
-import org.scalawiki.cache.CachedBot
 import org.scalawiki.dto.filter.RevisionFilterDateAndUser
 import org.scalawiki.dto.{Page, Site}
 import org.scalawiki.query.QueryLibrary
@@ -82,9 +81,7 @@ case class EventStat(event: ArticlesEvent, revStats: Seq[RevisionStat]) {
 object ArticleStatBot {
 
   def contestStat(event: ArticlesEvent) = {
-    val cacheName = event.id.getOrElse(event.name)
-    val mwBot = new CachedBot(Site.ukWiki, cacheName, true)
-    val bot = new ArticleStatBot()(using mwBot)
+    val bot = new ArticleStatBot()(using MwBot.fromSite(Site.ukWiki))
 
     bot.stat(event)
   }

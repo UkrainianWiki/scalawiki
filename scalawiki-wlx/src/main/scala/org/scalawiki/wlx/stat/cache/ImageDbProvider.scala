@@ -1,6 +1,6 @@
 package org.scalawiki.wlx.stat.cache
 
-import org.scalawiki.cache.CachedBot
+import org.scalawiki.MwBot
 import org.scalawiki.dto.{Image, Site}
 import org.scalawiki.wlx.dto.Contest
 import org.scalawiki.wlx.query.ImageQuery
@@ -25,11 +25,10 @@ import scala.util.Try
 /** Builds the per-year and all-time [[ImageDB]]s for a contest, going through the
   * image CSV cache when it is enabled.
   *
-  * A second-tier cache above the `http-cache/` request cache: once an
-  * `ImageDB` has been built it is serialized to `<csvDir>/<campaign>-<year>-images.csv`
+  * Once an `ImageDB` has been built it is serialized to `<csvDir>/<campaign>-<year>-images.csv`
   * (and `<campaign>-all-images.csv` with the all-time DB's images that are in
   * no per-year CSV - the all-time DB is those plus the per-year images). Later runs read those
-  * CSVs directly and skip the sequential JSON parse of the raw API responses.
+  * CSVs directly instead of fetching the files from the wiki again.
   *
   * - `--images-from-csv <dir>` keeps its strict semantics (files must exist);
   *   `--csv-cache-refresh` does not apply there (those files are user-managed
@@ -61,8 +60,7 @@ import scala.util.Try
   *   [[DeletedImagesCsv]]), which `--deleted-images` reports. The others only left the
   *   category and are dropped. When Commons can't be asked, every gone row is kept
   *   for the next run.
-  * - delete a CSV to force a full refetch (clearing only `http-cache/` does
-  *   nothing, the CSV short-circuits before the request cache is consulted).
+  * - delete a CSV to force a full refetch.
   * - a CSV missing a column the exporter now writes (e.g. `media_type`) was
   *   written by an older version: it is refetched and rewritten as if absent,
   *   past years included.
@@ -79,14 +77,8 @@ class ImageDbProvider(
 
   private val currentYear = contest.year
 
-  private lazy val totalImageQuery: ImageQuery = imageQuery.getOrElse(getImageQuery())
-
-  private lazy val liveImageQuery: ImageQuery = ImageQuery.create
-
-  def getImageQuery(year: Option[Int] = None): ImageQuery = {
-    val cacheName = s"${contest.campaign}-${year.getOrElse("all")}"
-    ImageQuery.create(using new CachedBot(Site.commons, cacheName, true))
-  }
+  private lazy val commonsQuery: ImageQuery =
+    imageQuery.getOrElse(ImageQuery.create(using MwBot.fromSite(Site.commons)))
 
   private val csvStrictDir: Option[String] = config.imagesFromCsv
   private val csvAutoCache: Boolean = config.csvCache && csvStrictDir.isEmpty
@@ -311,12 +303,8 @@ class ImageDbProvider(
     if (csvAutoCache && !csvRefresh && usableCacheCsv(path))
       syncYearFromCategory(yearContest, monumentDb, ImageCsvImporter.imagesFromCsv(path, pool = valuePool), path)
     else
-      // Live, not through the `http-cache/` request cache: the current year's
-      // category is still growing, and a cached response (e.g. the empty listing
-      // from before the first upload) would be replayed forever - an empty DB
-      // writes no CSV, so the next run would come straight back here.
       oneYearFetchAtATime {
-        fetchImageDb(yearContest, monumentDb, Some(imageQuery.getOrElse(liveImageQuery))).map { db =>
+        fetchImageDb(yearContest, monumentDb).map { db =>
           writeCsvCache(db)
           db
         }
@@ -333,7 +321,7 @@ class ImageDbProvider(
       path: String,
       slimRows: Option[SlimRows] = None
   ): Future[ImageDB] = oneYearFetchAtATime {
-    val query = imageQuery.getOrElse(liveImageQuery)
+    val query = commonsQuery
     // "changed since" cut-off for pre-last_revid rows: once a past year's upload
     // window has closed nothing legitimate changes after it, so it is the exact
     // instant the cache became authoritative. Mid-contest (window end still in
@@ -553,7 +541,7 @@ class ImageDbProvider(
       ImageCsvImporter.imagesFromCsv(path, image => !ImageCsvExporter.inPerYear(perYearIds)(image), pool = valuePool)
     val (cachedWiki, cachedCommons) = cached.partition(ImageCsvExporter.isProjectWikiHosted)
     val writtenAt = cacheWrittenAt(path)
-    val query = imageQuery.getOrElse(liveImageQuery)
+    val query = commonsQuery
     for {
       templateRevs <- query.imageIdsWithTemplate(contest)
       // per-year files are synced via their own CSVs; diffing them here would refetch them all
@@ -601,17 +589,8 @@ class ImageDbProvider(
     result
   }
 
-  private def fetchImageDb(
-      yearContest: Contest,
-      monumentDb: Some[MonumentDB],
-      query: Option[ImageQuery] = None
-  ): Future[ImageDB] =
-    ImageDB.create(
-      yearContest,
-      query.orElse(imageQuery).getOrElse(getImageQuery(Some(yearContest.year))),
-      monumentDb,
-      config.minMpx
-    )
+  private def fetchImageDb(yearContest: Contest, monumentDb: Some[MonumentDB]): Future[ImageDB] =
+    ImageDB.create(yearContest, commonsQuery, monumentDb, config.minMpx)
 
   private def imagesFromCsvOpt(year: Int): Option[Seq[Image]] =
     config.imagesFromCsv.map { dir =>
@@ -635,7 +614,7 @@ class ImageDbProvider(
     val missingPageIds = totalPageRevs.map(_.pageId).toSet -- idsByYear
     Progress.phaseF(s"Fetching all-time images (${missingPageIds.size} files)") {
       for {
-        commons <- totalImageQuery.imagesWithTemplateByIds(contest, missingPageIds)
+        commons <- commonsQuery.imagesWithTemplateByIds(contest, missingPageIds)
         wiki <- imageQueryWiki.map(_.imagesWithTemplate(contest)).getOrElse(Future.successful(Nil))
       } yield {
         // the per-year images have their own CSVs; cache only the rest
@@ -646,5 +625,5 @@ class ImageDbProvider(
   }
 
   private def imageRevsByTemplate(): Future[Seq[PageRevInfo]] =
-    totalImageQuery.imageIdsWithTemplate(contest)
+    commonsQuery.imageIdsWithTemplate(contest)
 }
