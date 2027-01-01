@@ -183,12 +183,39 @@ class MwBotImpl(
     */
   private def readAnonymously(): Future[Unit] = wiki.session.logout.recover { case _ => () }
 
+  /** The answer to a request of the session. When the wiki had ended the session and refuses the
+    * login that mediawiki4s then makes by itself, the request fails with that refusal, and the bot
+    * goes on as after a refused [[login]]: it reads anonymously and sends no write, until the
+    * program calls [[login]]. A login that failed otherwise (no connection, HTTP 5xx) is made again
+    * for the next request.
+    */
+  private def inSession[T](answer: Future[T]): Future[T] = answer.recoverWith {
+    case refusal: LoginFailed => dropLogin(refusal).flatMap(_ => Future.failed(refusal))
+  }
+
+  /** Forgets the credentials that the wiki refused, unless someone is logged in by now: the program
+    * may have called [[login]] since. The session tells a user it has without a request; without
+    * one it asks the wiki, which refuses the assertion of a login that there is not.
+    */
+  private def dropLogin(refusal: LoginFailed): Future[Unit] = logins.submit {
+    wiki.session.userInfo.transformWith {
+      case Success(_) => Future.unit
+      case Failure(_) =>
+        log.warn(
+          s"$host no longer logged in: ${described(refusal)}; " +
+            "reading anonymously until the next call of login"
+        )
+        readAnonymously()
+    }
+  }
+
+  private def described(refusal: LoginFailed): String =
+    refusal.result + refusal.reason.fold("")(r => s" ($r)")
+
   private def notLoggedIn(user: String, error: Throwable): Future[String] = error match {
-    case LoginFailed(result, reason) =>
-      log.warn(
-        s"$host login of $user failed: $result" + reason.fold("")(r => s" ($r)")
-      )
-      Future.successful(result)
+    case refusal: LoginFailed =>
+      log.warn(s"$host login of $user failed: ${described(refusal)}")
+      Future.successful(refusal.result)
     case other =>
       Future.failed(
         WikiErrors.toMwException(other, Map("action" -> "login", "lgname" -> user))
@@ -199,7 +226,8 @@ class MwBotImpl(
   override def token: String = {
     val params = Map("action" -> "query", "meta" -> "tokens")
     val csrf = await(
-      wiki.session.token(CsrfToken).transform(identity, WikiErrors.toMwException(_, params))
+      inSession(wiki.session.token(CsrfToken))
+        .transform(identity, WikiErrors.toMwException(_, params))
     )
     givenToken = Some(csrf)
     csrf
@@ -293,7 +321,7 @@ class MwBotImpl(
   private[scalawiki] def write[R, T](call: ApiCall[R], shown: Map[String, String])(
       read: R => T
   ): Future[T] =
-    logFailure(wiki.call(call).transform(read, WikiErrors.toMwException(_, shown)))
+    logFailure(inSession(wiki.call(call)).transform(read, WikiErrors.toMwException(_, shown)))
 
   def pagesByTitle(titles: Set[String]): PageQuery =
     PageQuery.byTitles(titles, this)
@@ -349,7 +377,9 @@ class MwBotImpl(
       Future.successful(MwBot.notSent(params.getOrElse("action", ""), this))
     else
       Future(blocking(files()))
-        .flatMap(parts => wiki.request(request(params, post).copy(files = parts)))
+        .flatMap { parts =>
+          inSession(wiki.request(request(params, post).copy(files = parts)))
+        }
         .transform(
           answer => UjsonToPlay(answer.body),
           error => WikiErrors.toMwException(error, params)
