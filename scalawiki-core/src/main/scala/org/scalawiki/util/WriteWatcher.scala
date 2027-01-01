@@ -4,7 +4,7 @@ import org.scalawiki.dto.MwException
 import org.slf4j.Logger
 
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
+import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue, TimeoutException}
 
 import scala.concurrent.duration._
 import scala.concurrent.{ExecutionContext, Future, Promise}
@@ -37,6 +37,9 @@ object WriteWatcher {
   private val maxConcurrent: Int =
     sys.props.get("scalawiki.write.maxConcurrent").flatMap(s => scala.util.Try(s.toInt).toOption).filter(_ > 0).getOrElse(4)
 
+  /** How long [[awaitQuiescence]] waits at most, unless told otherwise. */
+  val HardLimit: FiniteDuration = 3.hours
+
   @volatile private var enabled = false
   @volatile private var logger: Option[Logger] = None
 
@@ -53,6 +56,9 @@ object WriteWatcher {
   private val started = new AtomicLong(0L)
   private val completed = new AtomicLong(0L)
   private val failures = new ConcurrentHashMap[Long, (String, Throwable)]()
+
+  /** The descriptions of the writes that have not ended, queued or in flight, by their number. */
+  private val unfinished = new ConcurrentHashMap[Long, String]()
 
   /** Start gating and tracking wiki writes. `log`, if given, receives failure
     * and summary messages; otherwise they go to stderr. */
@@ -71,6 +77,7 @@ object WriteWatcher {
     queue.clear()
     lock.synchronized { running = 0 }
     failures.clear()
+    unfinished.clear()
     seq.set(0L)
     started.set(0L)
     completed.set(0L)
@@ -103,6 +110,7 @@ object WriteWatcher {
       catch { case _: Throwable => "wiki write" }
     val promise = Promise[T]()
     started.incrementAndGet()
+    unfinished.put(id, d)
     queue.add(() => runTask(id, d, benign, op, promise))
     drain()
     promise.future
@@ -170,6 +178,7 @@ object WriteWatcher {
           logFailure(desc, e)
         case _ =>
       }
+      unfinished.remove(id)
       promise.complete(result)
       drain()
     }
@@ -211,11 +220,13 @@ object WriteWatcher {
     * completion callback of an earlier write are still picked up as long as they
     * start within the `settle` window.
     *
-    * @return the failures observed while waiting.
+    * @return the failures so far, then, when `hardLimit` ended the wait, a
+    *         `TimeoutException` for each write that has not ended: it is lost if
+    *         the process exits now.
     */
   def awaitQuiescence(
       settle: FiniteDuration = 3.seconds,
-      hardLimit: Duration = 3.hours,
+      hardLimit: Duration = HardLimit,
       pollInterval: FiniteDuration = 200.millis,
       onProgress: (Long, Long) => Unit = (_, _) => ()
   ): Seq[(String, Throwable)] = {
@@ -239,7 +250,6 @@ object WriteWatcher {
     var timedOut = false
 
     while (!done) {
-      Thread.sleep(pollInterval.toMillis)
       reportProgress()
       val now = System.nanoTime()
       val idle = inFlightCount == 0
@@ -257,21 +267,23 @@ object WriteWatcher {
         done = true
         timedOut = true
       }
+      if (!done) Thread.sleep(pollInterval.toMillis)
     }
 
-    if (timedOut) {
-      emit(
-        warn = true,
-        s"gave up waiting after $hardLimit with $inFlightCount write(s) still queued/in flight"
-      )
+    // Before the failures: a write that fails meanwhile is then in one of the two at least.
+    val late = if (timedOut) unfinished.asScala.toMap else Map.empty[Long, String]
+    val failed = failures.asScala.toMap
+    val lost = (late -- failed.keySet).toVector.sortBy { case (id, _) => id }.map {
+      case (_, desc) => desc -> new TimeoutException(s"not finished within $hardLimit")
     }
 
-    val f = recordedFailures
+    if (lost.nonEmpty)
+      emit(warn = true, s"gave up waiting after $hardLimit with ${lost.size} write(s) not finished")
     emit(
-      warn = f.nonEmpty,
-      s"wiki writes finished: ${completed.get()} completed, ${f.size} failed"
+      warn = failed.nonEmpty,
+      s"wiki writes finished: ${completed.get()} completed, ${failed.size} failed"
     )
-    f
+    failed.values.toVector ++ lost
   }
 
   private def emit(warn: Boolean, msg: String): Unit =

@@ -205,7 +205,7 @@ class Statistics(
     * wiki write has settled.
     *
     * @return the number of failures (report steps that threw + wiki writes that
-    *         errored). 0 means a clean run.
+    *         failed or did not finish). 0 means a clean run.
     */
   def run(total: Boolean): Int = {
     Progress.configure(config.progress)
@@ -256,6 +256,12 @@ class Statistics(
 }
 
 object Statistics {
+
+  /** The system keeps eight bits of an exit status, so that of 256 would read as 0. */
+  private val MaxExitStatus = 255
+
+  /** The exit status of a run with this many failures. */
+  private[stat] def exitStatus(failures: Int): Int = math.min(failures, MaxExitStatus)
 
   /** What fetches the monument lists for a run. A full fetch also writes the wiki's page of lists
     * with several regions, unless the run only syncs the caches.
@@ -326,7 +332,9 @@ object Statistics {
 
         // rating fill needs the all-time image DB to know which monuments already
         // have photos, even when a single year is requested
-        exitCode = stat.run(total = cfg.resyncOnly || cfg.years.size > 1 || cfg.fillListsRating)
+        exitCode = exitStatus(
+          stat.run(total = cfg.resyncOnly || cfg.years.size > 1 || cfg.fillListsRating)
+        )
       }
     } catch {
       case NonFatal(e) =>

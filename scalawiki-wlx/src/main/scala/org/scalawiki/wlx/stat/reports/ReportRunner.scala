@@ -1,10 +1,11 @@
 package org.scalawiki.wlx.stat.reports
 
 import org.scalawiki.util.{DryRun, WriteWatcher}
-import org.scalawiki.wlx.stat.progress.Progress
+import org.scalawiki.wlx.stat.progress.{Progress, ProgressTask}
 import org.scalawiki.wlx.stat.{ContestStat, StatConfig}
 
 import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.duration.Duration
 
 /** Turns gathered contest data into published output: runs every configured
   * report, then blocks until every wiki write it triggered has settled.
@@ -12,19 +13,29 @@ import scala.concurrent.ExecutionContext.Implicits.global
   * Each report step is isolated (via [[ReporterRegistry]]) so one failing step
   * no longer aborts the rest; recovered edit conflicts are not counted as
   * failures.
+  *
+  * @param publishLimit
+  *   how long to wait for the writes after the last step; those that have not
+  *   ended by then count as failures
   */
-class ReportRunner(stat: ContestStat, config: StatConfig) {
+class ReportRunner(
+    stat: ContestStat,
+    config: StatConfig,
+    publishLimit: Duration = WriteWatcher.HardLimit
+) {
+
+  /** Runs the report steps, and gives those that failed. */
+  protected def output(task: ProgressTask): Seq[(String, Throwable)] =
+    new ReporterRegistry(stat, config, Some(task)).output()
 
   /** Run the reports, wait for publishing, print the `=== Publish summary ===`.
     *
     * @return the number of failures (report steps that threw + wiki writes that
-    *         errored). 0 means a clean run.
+    *         failed or did not finish in time). 0 means a clean run.
     */
   def run(): Int = {
     val stepErrors =
-      Progress.bar("Generating reports", 0L) { task =>
-        new ReporterRegistry(stat, config, Some(task)).output()
-      }
+      Progress.bar("Generating reports", 0L)(output)
     // Publishing is the long pole on a cached run: dozens of throttled edits
     // draining a few at a time. Drive a bar off WriteWatcher's counters.
     val writeFailures =
@@ -32,7 +43,7 @@ class ReportRunner(stat: ContestStat, config: StatConfig) {
         if (DryRun.isEnabled) "Saving dry-run output" else "Publishing edits",
         WriteWatcher.submittedCount
       ) { task =>
-        WriteWatcher.awaitQuiescence(onProgress = (done, submitted) => {
+        WriteWatcher.awaitQuiescence(hardLimit = publishLimit, onProgress = (done, submitted) => {
           task.total(submitted)
           task.stepTo(done)
         })
@@ -46,7 +57,7 @@ class ReportRunner(stat: ContestStat, config: StatConfig) {
       }
       if (writeFailures.nonEmpty) {
         Progress.note(
-          s"wiki writes that errored: ${writeFailures.size} " +
+          s"wiki writes that failed or did not finish: ${writeFailures.size} " +
             "(edit conflicts the list updater retries are excluded)"
         )
         writeFailures.foreach { case (desc, e) => Progress.note(s"  - $desc: $e") }

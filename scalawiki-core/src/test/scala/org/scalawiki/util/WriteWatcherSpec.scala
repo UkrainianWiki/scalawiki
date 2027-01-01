@@ -4,9 +4,10 @@ import org.scalawiki.dto.MwException
 import org.slf4j.LoggerFactory
 import org.specs2.mutable.Specification
 
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
-import scala.concurrent.{Await, ExecutionContext, Future, Promise}
+import scala.concurrent.{Await, ExecutionContext, Future, Promise, blocking}
 
 class WriteWatcherSpec extends Specification {
 
@@ -128,11 +129,14 @@ class WriteWatcherSpec extends Specification {
 
         @volatile var lastDone = -1L
         @volatile var lastSubmitted = -1L
+        // the wait holds its thread, and the writes need one too
         val progress = Future {
-          WriteWatcher.awaitQuiescence(
-            settle = 300.millis,
-            onProgress = (done, submitted) => { lastDone = done; lastSubmitted = submitted }
-          )
+          blocking {
+            WriteWatcher.awaitQuiescence(
+              settle = 300.millis,
+              onProgress = (done, submitted) => { lastDone = done; lastSubmitted = submitted }
+            )
+          }
         }
 
         Thread.sleep(150)
@@ -146,6 +150,34 @@ class WriteWatcherSpec extends Specification {
         Await.result(Future.sequence(futures), 5.seconds)
         lastDone === 8L
         lastSubmitted === 8L
+      } finally WriteWatcher.reset()
+    }
+
+    "give the writes that did not end in time as failures, in their order" in {
+      WriteWatcher.reset()
+      WriteWatcher.enable()
+      try {
+        val boom = new RuntimeException("boom")
+        val failed = WriteWatcher.submit("failed")(() => Future.failed[Int](boom))
+        Await.result(failed.failed, 2.seconds)
+        // more than the watcher starts at once, so that some are still in its queue
+        val unfinished = (1 to 10).map(n => s"write $n")
+        unfinished.foreach(WriteWatcher.submit(_)(() => Future.never))
+
+        val failures = WriteWatcher.awaitQuiescence(hardLimit = Duration.Zero)
+
+        failures.map { case (write, _) => write } === "failed" +: unfinished
+        failures.tail.map { case (_, error) => error } must
+          contain(beAnInstanceOf[TimeoutException]).forall
+      } finally WriteWatcher.reset()
+    }
+
+    "give nothing when the time is over and every write has ended" in {
+      WriteWatcher.reset()
+      WriteWatcher.enable()
+      try {
+        Await.result(WriteWatcher.submit("saved")(() => Future.successful(1)), 2.seconds)
+        WriteWatcher.awaitQuiescence(hardLimit = Duration.Zero) === Nil
       } finally WriteWatcher.reset()
     }
 
