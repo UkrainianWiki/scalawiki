@@ -33,7 +33,6 @@ class PropRevisionsSpec extends Specification with MockBotSpec {
             "gcmtitle" -> "Category:SomeCategory",
             "gcmlimit" -> "max",
             "prop" -> "info|revisions",
-            "rvslots" -> "main",
             "rvprop" -> "ids|content|user|comment",
             "continue" -> ""
           ),
@@ -46,7 +45,6 @@ class PropRevisionsSpec extends Specification with MockBotSpec {
             "gcmtitle" -> "Category:SomeCategory",
             "gcmlimit" -> "max",
             "prop" -> "info|revisions",
-            "rvslots" -> "main",
             "rvprop" -> "ids|content|user|comment",
             "continue" -> "gcmcontinue||",
             "gcmcontinue" -> "10|Stub|6674690"

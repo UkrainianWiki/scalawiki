@@ -2,7 +2,7 @@ package org.scalawiki.dto.cmd.query
 
 import org.scalawiki.dto.cmd.query.list.EmbeddedIn
 import org.scalawiki.dto.cmd.query.prop.rvprop.{Content, Ids, RvProp}
-import org.scalawiki.dto.cmd.query.prop._
+import org.scalawiki.dto.cmd.query.prop.{Info, Prop, Revisions}
 import org.specs2.mutable.Specification
 
 class QuerySpec extends Specification {
@@ -15,49 +15,6 @@ class QuerySpec extends Specification {
       val withoutContent = revisions.withoutContent
       withoutContent === Revisions(RvProp(Ids))
       withoutContent.hasContent === false
-    }
-
-    "ask for the main slot with the content" in {
-      Revisions(RvProp(Ids, Content), RvLimit("max")).pairs === Seq(
-        "rvprop" -> "ids|content",
-        "rvlimit" -> "max",
-        "rvslots" -> "main"
-      )
-    }
-
-    "ask for no slot without the content" in {
-      Revisions().pairs must beEmpty
-      Revisions(RvProp(Ids)).pairs === Seq("rvprop" -> "ids")
-      Revisions(RvProp(Ids, Content)).withoutContent.pairs === Seq("rvprop" -> "ids")
-    }
-
-    "keep the slots that the caller names" in {
-      Revisions(RvProp(Content), RvSlots("*")).pairs === Seq(
-        "rvprop" -> "content",
-        "rvslots" -> "*"
-      )
-    }
-
-    "ask for no slot with a parameter that the wiki refuses beside it" in {
-      val refused = Seq[RvParam](
-        RvExpandTemplates(),
-        RvGenerateXml(),
-        RvParse(),
-        RvDiffTo(Prev),
-        RvDiffToText("text"),
-        RvContentFormat(TextXWiki)
-      )
-      refused.flatMap { param =>
-        Revisions(RvProp(Content), param).pairs.filter(_._1 == "rvslots")
-      } must beEmpty
-    }
-
-    "ask for the main slot beside a generator" in {
-      val query = Query(
-        Prop(Revisions(RvProp(Content))),
-        Generator(new EmbeddedIn(Some("Template:WLM-row"), None, Set(0), Some("max")))
-      )
-      query.pairs.filter(_._1.endsWith("slots")) === Seq("rvslots" -> "main")
     }
   }
 

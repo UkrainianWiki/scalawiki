@@ -33,7 +33,6 @@ class PageQuerySpec extends Specification with MockBotSpec {
             "prop" -> "info|revisions",
             "continue" -> "",
             "rvlimit" -> "max",
-            "rvslots" -> "main",
             "rvprop" -> "ids|content|user|comment"
           ),
           response
@@ -94,7 +93,6 @@ class PageQuerySpec extends Specification with MockBotSpec {
           "prop" -> "info|revisions",
           "continue" -> "",
           "rvlimit" -> "max",
-          "rvslots" -> "main",
           "rvprop" -> "ids|content|user|comment"
         ),
         response

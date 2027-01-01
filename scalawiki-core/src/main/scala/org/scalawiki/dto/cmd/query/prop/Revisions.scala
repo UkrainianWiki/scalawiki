@@ -26,31 +26,6 @@ case class Revisions(override val params: RvParam*)
 
   def prop = byPF({ case p: RvProp => p }).headOption
 
-  /** With the text of a revision the main slot is asked for, unless the parameters name slots
-    * themselves: the wiki answers a request without `rvslots` in an old form, with a warning.
-    */
-  override def pairs: Seq[(String, String)] = {
-    val asked = super.pairs
-    if (hasContent && !asked.exists { case (name, _) => Revisions.withoutSlots(name) })
-      asked ++ RvSlots(Revisions.MainSlot).pairs
-    else asked
-  }
-}
-
-object Revisions {
-
-  private val MainSlot = "main"
-
-  /** `rvslots` itself and the parameters that the wiki refuses beside it (`invalidparammix`). */
-  private val withoutSlots = Set(
-    "rvslots",
-    "rvexpandtemplates",
-    "rvgeneratexml",
-    "rvparse",
-    "rvdiffto",
-    "rvdifftotext",
-    "rvcontentformat"
-  )
 }
 
 /** Marker trait for parameters used with prop=revisions

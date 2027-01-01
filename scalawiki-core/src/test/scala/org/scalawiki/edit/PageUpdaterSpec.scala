@@ -74,7 +74,6 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
         "action" -> "query",
         "titles" -> "P1",
         "prop" -> "info|revisions",
-        "rvslots" -> "main",
         "rvprop" -> "ids|content|timestamp",
         "continue" -> ""
       ),
@@ -154,7 +153,6 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
             "action" -> "query",
             "titles" -> title,
             "prop" -> "info|revisions",
-            "rvslots" -> "main",
             "rvprop" -> "ids|content|timestamp",
             "continue" -> ""
           ),
@@ -252,7 +250,6 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
             "action" -> "query",
             "titles" -> "P1",
             "prop" -> "info|revisions",
-            "rvslots" -> "main",
             "rvprop" -> "ids|content|timestamp",
             "continue" -> ""
           ),
