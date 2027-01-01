@@ -49,7 +49,7 @@ lazy val commonSettings = Seq(
   scalacOptions := Seq("-release:21", "-feature"),
   javacOptions ++= Seq("--release", "21"),
 //  conflictManager := ConflictManager.strict,
-  licenses += ("Apache-2.0", url("http://opensource.org/licenses/Apache-2.0")),
+  licenses := Seq(License.GPL3_or_later),
   Keys.resolvers ++= Dependencies.resolvers,
   libraryDependencies ++= Seq(
     Library.Specs2.core % Test,
@@ -175,6 +175,8 @@ lazy val wlx = Project("scalawiki-wlx", file("scalawiki-wlx"))
 lazy val `http-extensions` = (project in file("http-extensions"))
   .settings(commonSettings: _*)
   .settings(
+    // Copied code under its own licence, http-extensions/LICENSE.
+    licenses := Seq("LGPL-3.0" -> url("https://www.gnu.org/licenses/lgpl-3.0.txt")),
     libraryDependencies ++= Seq(
       Library.Pekko.actor,
       Library.Pekko.stream,

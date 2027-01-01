@@ -18,7 +18,7 @@
 
 ## Owner's decisions (2027-01-01)
 
-- **Licence: the GPL is accepted for scalawiki.** scalawiki's source stays under Apache-2.0; a jar that contains or needs mediawiki4s (GPL-3.0-or-later) is distributed under the GPL's terms, and so is a program that uses it, wlxjury included. The README and the release notes say so.
+- **Licence: scalawiki moves to GPL-3.0-or-later**, mediawiki4s's licence, in a pull request of its own before Task 1. Versions up to `0.8.0-M1` and the `0.7.x` line stay under Apache-2.0. wlxjury is under the GPL already.
 - **Write interval: as now, no pause** (`writeInterval = 0`). The daily WLM run saves 479 pages (phase 1's dry runs), so each second of pause would add about 8 minutes. `SCALAWIKI_WRITE_INTERVAL` (seconds) sets one. What does change: mediawiki4s sends the writes of a wiki one at a time, where today two go out together.
 - **No benchmarks yet.** Tasks 1–7 run no performance comparison; all of it is Task 8, started only when the owner says so.
 
@@ -84,7 +84,7 @@
 - [ ] **Step 3: Implement** `WikiConfigs.forSite`; the spec passes.
 - [ ] **Step 4: CI.** Cache `~/.sbt/1.0/staging` with a key that holds `project/Dependencies.scala`'s hash. Check that `sbt test` at the root runs no mediawiki4s test (the aggregate lists scalawiki's projects only): the log names no `ua.org.wikimedia` suite.
 - [ ] **Step 5: Publish guard.** In `publish.yml`, before "Test": `sbt -batch scalawiki-core/makePom`, then fail with `::error::scalawiki-core depends on an unpublished mediawiki4s` when the POM names a `mediawiki4s` version that contains `SNAPSHOT`. Run the same shell lines locally: they must fail now.
-- [ ] **Step 6: README**: how the dependency is pinned, how to move the pin, how to try a local mediawiki4s (`publishLocal` there and a `-Dscalawiki.mediawiki4s={version}` switch in `build.sbt` that replaces the `ProjectRef`s by library dependencies), and the licence note (Owner's decisions).
+- [ ] **Step 6: README**: how the dependency is pinned, how to move the pin, how to try a local mediawiki4s (`publishLocal` there and a `-Dscalawiki.mediawiki4s={version}` switch in `build.sbt` that replaces the `ProjectRef`s by library dependencies).
 - [ ] **Step 7: Whole suite**; expected 0 failed. Commit; pull request "build: mediawiki4s from a pinned GitHub commit".
 
 ### Task 2: the parser reads both answer formats
@@ -209,7 +209,7 @@
   - `bot.post(Map)` and `get(Map)` return the **new format** (`formatversion=2`): `query.pages` is an array, flags are `true`, text is under `content`. Code that reads the body itself must change. wlxjury has such code: one check reads `pages` as an object and would silently find no missing pages;
   - an API error fails the `Future` with `MwException`; it is no longer a body to inspect;
   - `MwBot.system`, `HttpClientPekko`, `CachedBot`, `QueryProgress` and the artifact `http-extensions` are gone; `bot.log` is an SLF4J logger; `pimpFuture`'s `await` takes a `Duration`, so an implicit Pekko `Timeout` in scope is no longer picked up;
-  - anonymous writes fail before anything is sent; writes go out one at a time, without a pause unless `SCALAWIKI_WRITE_INTERVAL` sets one; the licence note.
+  - anonymous writes fail before anything is sent; writes go out one at a time, without a pause unless `SCALAWIKI_WRITE_INTERVAL` sets one; the licence, GPL-3.0-or-later.
 - [ ] **Step 5: wlxjury.** On the draft Scala 3 branch's code, in a throwaway local branch that is never pushed, compile against this build (`publishLocal` of both projects, removed afterwards) and run its import specs (`services.imports`). Every error and failure is explained by a line of the release notes, or fixed here.
 - [ ] **Step 6: Whole suite**; commit; pull request "build: Pekko, http-extensions and retry removed".
 

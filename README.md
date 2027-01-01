@@ -50,3 +50,9 @@ credentials += Credentials("GitHub Package Registry", "maven.pkg.github.com",
 ```
 
 To build against a local change instead, run `sbt 'set ThisBuild / version := "0.8.0-SNAPSHOT"' publishLocal` here and depend on `0.8.0-SNAPSHOT`.
+
+# Licence
+
+GPL-3.0-or-later from `0.8.0-M2`; see [LICENSE](LICENSE). A program that includes the library and is distributed must be under a GPL-compatible licence; a program that is only run is not affected.
+
+Versions up to `0.8.0-M1`, and the `0.7.x` line, are under the [Apache License 2.0](licenses/Apache-2.0.md). Contributions made under it keep its terms within the whole. So do the files copied from other projects, whose headers name their own licences: `PimpedFuture.scala` (spray, Apache-2.0) and `AlphanumComparator.java` (Apache-2.0 and LGPL-2.1-or-later). `http-extensions` is under [LGPL-3.0](http-extensions/LICENSE), its list of top-level domains under MPL-2.0.
