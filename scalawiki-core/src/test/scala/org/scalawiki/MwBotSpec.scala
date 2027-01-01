@@ -25,6 +25,8 @@ class MwBotSpec extends Specification with MockBotSpec {
 
   private val edit = Map("action" -> "edit", "title" -> "Example", "text" -> "x")
 
+  private def bodyWith(token: String) = edit + ("token" -> token)
+
   private val saved = """{"edit":{"result":"Success"}}"""
 
   private def requestLines(lines: Seq[String]): Seq[String] =
@@ -175,7 +177,7 @@ class MwBotSpec extends Specification with MockBotSpec {
   }
 
   "a request with a token" should {
-    val params = edit + ("token" -> "cafebabe")
+    val params = bodyWith("cafebabe")
 
     "not be sent without a login" in {
       val (bot, backend) = scriptedBot(testConfig(_).copy(anonymousWrites = false))()
@@ -219,8 +221,6 @@ class MwBotSpec extends Specification with MockBotSpec {
       bot.post(withToken).await === answer
       backend.sent.map(_.headers.contains("promise-non-write-api-action")) === Vector(true, false)
     }
-
-    def bodyWith(token: String) = edit + ("token" -> token)
   }
 
   "token" should {
