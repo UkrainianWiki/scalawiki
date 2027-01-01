@@ -215,8 +215,9 @@ exits**. On completion it prints a `Publish summary`:
   failed, and the process exits with a non-zero status. One failing report no
   longer aborts the rest, and one list page that could not be filled not the
   other pages. The run waits for its writes at most 3 hours after the last
-  report; those that have not ended by then are named as failed, and are lost. An upload that the wiki answers with a warning (a file
-  of that name exists, say) is not published and counts as errored.
+  report; those that have not ended by then are named as failed, and are lost.
+  An upload that the wiki answers with a warning (a file of that name exists,
+  say) is not published and counts as errored.
 
 Wiki writes wait in a queue, which hands over 4 at once
 (`JAVA_OPTS="-Dscalawiki.write.maxConcurrent=8"` changes that); the writes of one

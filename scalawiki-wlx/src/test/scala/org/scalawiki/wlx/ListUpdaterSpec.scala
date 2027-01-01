@@ -100,7 +100,8 @@ class ListUpdaterSpec extends Specification {
   "filling the lists" should {
     "fail with the pages that were not filled, when the others are" in {
       val text = row("ВЛП-рядок")
-      val lists = new Lists(Map("List 1" -> text, "List 3" -> text, "List 4" -> text), Set("List 3"))
+      val texts = Map("List 1" -> text, "List 3" -> text, "List 4" -> text)
+      val lists = new Lists(texts, Set("List 3"))
       val db = monumentDb("List 1", "List 2", "List 3", "List 4")
 
       val message = failure(lists)(ListUpdater.updateLists(db, EveryMonument))

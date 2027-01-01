@@ -233,7 +233,8 @@ class MonumentQueryApi(
         bot
           .page(differentRegionIdsPage)
           .edit(differentRegionIds.sorted.mkString("\n"))
-          // the lists are read, whatever becomes of this page; WriteWatcher counts the failure
+          // the lists are read, whatever becomes of this page; WriteWatcher counts the failure,
+          // unless it is an edit conflict
           .recover { case NonFatal(e) => logger.warn(s"$differentRegionIdsPage not saved: $e") }
           .map(_ => monuments)
       } else {
