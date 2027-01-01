@@ -79,10 +79,10 @@ class DslQuery(
       val estimatedTime = (System.nanoTime() - startTime) / Math.pow(10, 9)
 
       bot.log.info(
-        s"${bot.host} Action completed with $pages pages in $estimatedTime seconds,  $action.pairs"
+        s"${bot.host} Action completed with $pages pages in $estimatedTime seconds, ${action.pairs}"
       )
     } else {
-      bot.log.info(s"${bot.host} pages: $pages action: $action.pairs")
+      bot.log.info(s"${bot.host} pages: $pages action: ${action.pairs}")
     }
   }
 }
