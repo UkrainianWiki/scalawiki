@@ -1,7 +1,6 @@
 package org.scalawiki.wlx.stat
 
 import org.scalawiki.MwBot
-import org.scalawiki.cache.CachedBot
 import org.scalawiki.dto.{Image, Site}
 import org.scalawiki.wlx.dto.Contest
 import org.scalawiki.wlx.query.{ImageQuery, MonumentQuery}
@@ -306,10 +305,7 @@ object Statistics {
       // - no monument CSV export was requested (normal run), or
       // - image CSV export was requested (needs stats pipeline to populate dbsByYear)
       if (refusal.isEmpty && (cfg.exportCsv.isEmpty || cfg.exportImagesCsv.isDefined)) {
-        val cacheName = s"${cfg.campaign}-${contest.year}"
-        val imageQueryWiki = ImageQuery.create(using
-          new CachedBot(Site.ukWiki, cacheName + "-wiki", true)
-        )
+        val imageQueryWiki = ImageQuery.create(using MwBot.fromSite(Site.ukWiki))
 
         val stat = new Statistics(
           contest,

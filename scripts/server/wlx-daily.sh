@@ -64,8 +64,6 @@ year=$(date +%Y)
 mkdir -p "$base/logs"
 log="$base/logs/daily-$(date +%F).txt"
 
-# The CSV caches make the raw request cache unnecessary after a run or two.
-find "$base/http-cache" -type f -mtime +14 -delete 2>/dev/null
 find "$base/logs" -name 'daily-*.txt' -mtime +30 -delete 2>/dev/null
 
 export SW_JAR="${SW_JAR:-$base/scalawiki-wlx.jar}"

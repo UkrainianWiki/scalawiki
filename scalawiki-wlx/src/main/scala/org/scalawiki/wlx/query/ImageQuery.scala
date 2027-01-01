@@ -232,7 +232,7 @@ class ImageQueryApi(bot: ActionBot, batchGate: AsyncGate = ImageQuery.batchGate)
 
 object ImageQuery {
 
-  // Process-wide: CachedBot and live queries share the same Commons pool.
+  // Process-wide: all queries share the same Commons pool.
   private[query] val batchGate = new AsyncGate(2)
 
   /** Page id + its latest revision (id and timestamp). The cheap change token
