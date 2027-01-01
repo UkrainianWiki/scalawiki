@@ -56,6 +56,21 @@ class EditSpec extends Specification with MockBotSpec {
     (bot, () => editsOf(backend))
   }
 
+  /** As an extension refuses an edit: the result, and why. */
+  private val refusal =
+    """{"edit":{"result":"Failure","code":"example-code",
+      |"captcha":{"type":"image","id":"7","edittoken":"cafebabe"},
+      |"text":"pageText"}}""".stripMargin
+
+  private def namesTheCaptcha(e: MwException) = {
+    e.code === "edit-failure"
+    e.info must startWith("action=edit answered result=Failure")
+    e.info must contain("example-code")
+    e.info must contain(""""captcha":{"type":"image","id":"7"""")
+    e.toString must not(contain("cafebabe"))
+    e.toString must not(contain("pageText"))
+  }
+
   private def editsOf(backend: ScriptedBackend[Future]): Int =
     backend.sent.count(_.params.get("action").contains("edit"))
 
@@ -128,6 +143,31 @@ class EditSpec extends Specification with MockBotSpec {
       backend.assertExhausted() must not(throwA[Throwable])
     }
 
+    "empty a page with a Cyrillic title" in {
+      val title = "Вікіпедія:Приклад/Їжак"
+      val params = Map(
+        "action" -> "edit",
+        "title" -> title,
+        "text" -> "",
+        "bot" -> "",
+        "assert" -> "bot",
+        "token" -> "t"
+      )
+      getBot(HttpStub.token("t"), HttpStub(params, saved))
+        .page(title)
+        .edit("")
+        .await must beEqualTo("Success")
+
+      val dir = Files.createTempDirectory("edit-spec")
+      DryRun.enable(dir.toString)
+      try {
+        getBot().page(title).edit("").await must beEqualTo("Success")
+        val file = dir.resolve(host).resolve("Вікіпедія_Приклад_Їжак.wiki")
+        Files.exists(file) must beTrue
+        Files.size(file) === 0L
+      } finally DryRun.reset()
+    }
+
     "succeed when it changes nothing" in {
       val (bot, sent) = botAnswering(Reply.json(unchanged))
       save(bot).await must beEqualTo("Success")
@@ -168,6 +208,11 @@ class EditSpec extends Specification with MockBotSpec {
       e.code === "edit-failure"
       e.info must contain("Failure")
       sent() === 1
+    }
+
+    "name what else the wiki said, but neither a token nor a text" in {
+      val (bot, _) = botAnswering(Reply.json(refusal))
+      namesTheCaptcha(mwError(save(bot)))
     }
 
     "be sent again with a new token, once" in {
@@ -384,6 +429,13 @@ class EditSpec extends Specification with MockBotSpec {
       val failed = new PageQueryImplDsl(Right(Set("pageTitle")), bot).edit("pageText")
       mwError(failed).code === "edit-failure"
       posted() must haveSize(1)
+    }
+
+    "name what else the wiki said, but neither a token nor a text" in {
+      val (bot, _) = postingBot(refusal)
+      namesTheCaptcha(
+        mwError(new PageQueryImplDsl(Right(Set("pageTitle")), bot).edit("pageText"))
+      )
     }
   }
 }

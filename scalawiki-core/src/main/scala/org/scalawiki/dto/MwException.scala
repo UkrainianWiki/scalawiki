@@ -8,40 +8,49 @@ case class MwException(
       s"MediaWiki Error: code: $code, info: $info, params: $params"
     ) {
 
-  /** The page moved on under us since we read it — retrying the same edit just
-    * replays the stale base revision, so the caller must re-read and rebuild
-    * (see `org.scalawiki.edit.PageUpdater`). */
+  /** The page is not the one that was read. The same edit would be refused again, so the caller
+    * must read the page again and make the edit anew, as `org.scalawiki.edit.PageUpdater` does.
+    */
   def conflict: Boolean = MwException.conflictCodes.contains(code)
 
-  /** A transient server-side condition a backoff + retry clears on its own:
-    * replication lag, rate limiting, a brief read-only window, an expired token. */
+  /** The wiki was busy or read-only, or refused a token, and would take the same request at another
+    * time. The bot has already sent it again, with pauses, as often as it may: there is nothing
+    * left for the caller to repeat at once.
+    */
   def transient: Boolean = MwException.transientCodes.contains(code)
 
-  /** Routine on a long batch run: recovered by the retry / re-read machinery,
-    * so worth a concise log line rather than an error with a stack trace. */
+  /** Not a fault of the program: the log has one line for it and no stack trace. */
   def expected: Boolean = conflict || transient
+
+  /** The code and the text in one line for the log; the text may be a whole error page. */
+  private[scalawiki] def line: String = {
+    val text = info.trim.replaceAll("\\s+", " ")
+    val shown = if (text.length <= MwException.LineLength) text
+    else text.take(MwException.LineLength) + "…"
+    s"$code: $shown"
+  }
 }
 
 object MwException {
 
+  private val LineLength = 300
+
   /** API `error.code` values that mean another edit landed between our read and
     * our write (`editconflict`), the page was deleted (`pagedeleted`), or it was
     * created by someone else while we prepared a create (`articleexists`).
-    * Retrying unchanged replays the same stale base revision, so the caller must
-    * re-read the page and rebuild the edit. See `org.scalawiki.edit.PageUpdater`. */
+    * See [[MwException.conflict]]. */
   val conflictCodes: Set[String] =
     Set("editconflict", "pagedeleted", "articleexists")
 
-  /** API `error.code` values for transient server-side conditions that a
-    * backoff + retry (or, for `badtoken`, a token refresh + retry) clears:
-    *   - `maxlag`      — database replication lag
-    *   - `ratelimited` — the bot hit its rate limit
-    *   - `readonly`    — the wiki is briefly in read-only mode
-    *   - `badtoken`    — the cached CSRF token expired mid-run */
+  /** The codes of [[MwException.transient]]: the API's own, and an HTTP status.
+    *   - `maxlag`      — the wiki's databases lag behind
+    *   - `ratelimited` — the account or the address asked too often
+    *   - `429`         — the same, as an HTTP status
+    *   - `readonly`    — the wiki is in read-only mode
+    *   - `badtoken`    — the wiki refused the token, and a new one of the session too */
   val transientCodes: Set[String] =
-    Set("maxlag", "ratelimited", "readonly", "badtoken")
+    Set("maxlag", "ratelimited", "429", "readonly", "badtoken")
 
-  /** Codes that are a normal, self-correcting part of a long run rather than a
-    * fault to surface with a stack trace. */
+  /** The codes of [[MwException.expected]]. */
   val expectedCodes: Set[String] = conflictCodes ++ transientCodes
 }

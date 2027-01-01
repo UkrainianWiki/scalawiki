@@ -1,5 +1,7 @@
 package org.scalawiki
 
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito
 import org.scalawiki.dto.MwException
 import org.scalawiki.util._
 import org.specs2.mutable.Specification
@@ -64,6 +66,18 @@ class EmailSpec extends Specification with MockBotSpec {
         send(bot) === """{"dryrun":{"action":"emailuser"}}"""
         DryRun.skippedCount === 1L
         backend.sent must beEmpty
+      } finally DryRun.reset()
+    }
+
+    "not be sent in a dry run by a bot that is not an MwBotImpl either" in {
+      DryRun.enable(Files.createTempDirectory("email-spec").toString)
+      try {
+        val (bot, _) = postingBot(mailed)
+        send(bot) === """{"dryrun":{"action":"emailuser"}}"""
+        DryRun.skippedCount === 1L
+        Mockito.verify(bot, Mockito.never()).token
+        Mockito.verify(bot, Mockito.never()).post(any[Map[String, String]]())
+        ok
       } finally DryRun.reset()
     }
   }

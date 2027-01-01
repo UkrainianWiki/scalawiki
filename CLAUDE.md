@@ -11,8 +11,7 @@ scalawiki is a Scala MediaWiki API client, built for batch/parallel data fetchin
 SBT multi-module project, Scala 3 (3.9.0) only, Java 21 baseline: compiles with `-release:21` (scalac) / `--release 21` (javac), so it emits class file version 65 and may use the Java 21 API; requires Java 21+ to build and run (`build.sbt`'s `initialize` asserts it). CI tests JDK 21.
 
 Modules (`build.sbt`):
-- `scalawiki-core` — MediaWiki API client: `MwBot` (the bot/client), DSL for building API queries (`dto/cmd`), JSON parsing (`json`), HTTP layer over Pekko HTTP (`http`), wikitext parsing (`wikitext`), page/query abstractions (`query`).
-- `http-extensions` — standalone Pekko HTTP helpers (currently a cookie jar / TLD list implementation), no dependency on core.
+- `scalawiki-core` — MediaWiki API client: `MwBot` (the bot/client), DSL for building API queries (`dto/cmd`), JSON parsing (`json`), the transport over [mediawiki4s](https://github.com/UkrainianWiki/mediawiki4s) (`transport`), plain page reads (`http`), wikitext parsing (`wikitext`), page/query abstractions (`query`).
 - `scalawiki-dumps` — reading MediaWiki XML dumps.
 - `scalawiki-wlx` — contest statistics engine (WLM/WLE): monument lists, image databases, rating, and report generation. Depends on `core`.
 - `scalawiki-bots` — CLI bots/utilities built on `core` and `wlx` (education, finance, museum, voting, copyvio bots, Twirl-templated output). Depends on `core` and `wlx`.
@@ -36,7 +35,7 @@ wrappers at the repo root — see `RUNNING.md`.
 Tests use specs2 5 (`org.specs2.mutable.Specification`), not ScalaTest. `Test / fork := true` is set globally, and `assembly / test := {}` skips tests during assembly builds.
 
 Tests never use a wiki account and stay off the live wikis by default:
-- The forked test JVM gets `-Dscalawiki.anonymous=true`, so `LoginInfo.fromEnv` ignores `SCALAWIKI_LOGIN` / `SCALAWIKI_PASSWORD` (only `sbt -Dscalawiki.allowTestLogin=true` lifts that; no CI job does).
+- The forked test JVM gets `-Dscalawiki.anonymous=true`, so `LoginInfo.fromEnv` ignores `SCALAWIKI_LOGIN` / `SCALAWIKI_PASSWORD` and `MEDIAWIKI4S_BOT_USER` / `MEDIAWIKI4S_BOT_PASSWORD` (only `sbt -Dscalawiki.allowTestLogin=true` lifts that; no CI job does).
 - Specs that read live wikis at volume (`WlmUaListsSpec`: every WLM-UA 2019 monument list from uk.wikipedia) are skipped unless sbt runs with `-Dscalawiki.live=true`, e.g. `sbt -Dscalawiki.live=true "scalawiki-wlx/testOnly org.scalawiki.wlx.WlmUaListsSpec"`. A new live spec must do the same (`skipAllUnless(sys.props.get("scalawiki.live").contains("true"))`, with the bot and its data `lazy`).
 - Container specs (`*ContainerSpec`) run the bots and every kind of write against a real MediaWiki in Docker, only with `-Dscalawiki.container=true`: `sbt -Dscalawiki.container=true "testOnly *ContainerSpec"`. Testcontainers starts one wiki per module (`WikiContainer` in core's tests, `mediawiki:1.47`) on the loopback interface, with accounts and passwords made at its start, and removes it afterwards; without Docker they fail. The test JVM then resolves no host but `localhost`, so a bot with a built-in address cannot reach a real wiki. A new one extends `ContainerSpec`, uses page names of its own, reads the result back with `wiki`, and waits for the wiki's lists (categories, links, recent changes) with `eventually`.
 
@@ -48,12 +47,12 @@ Line endings: `.gitattributes` stores and checks out every text file with LF (`*
 
 ### Core MediaWiki client (`scalawiki-core`)
 
-- `MwBot` (trait) / `MwBotImpl` — the central API client. Created via `MwBot.fromHost(...)` or `MwBot.create(...)`; instances are cached per-site domain (`MwBot.cache`). Wraps a Pekko `ActorSystem` and an `HttpClient`.
+- `MwBot` (trait) / `MwBotImpl` — the central API client. Created via `MwBot.fromHost(...)` or `MwBot.create(...)`; instances are cached per-site domain (`MwBot.cache`). Sends everything through a mediawiki4s `Wiki[Future]` (`transport/WikiConfigs` has its configuration), which logs in, keeps the tokens, retries a busy wiki, and sends the writes of a wiki one at a time. All bots share one backend over the JDK's HTTP client (`transport/JavaBackend`): at most 2 requests in flight per host, and only daemon threads, so a `main` must wait for its futures. Nothing above it retries a request; `edit/PageUpdater` reads a page again after an edit conflict and edits anew.
 - Requests are modeled as a typed DSL under `dto/cmd` (`Action`, `Query`, `ListParam`, `Prop`, etc.) rather than raw string params — e.g. `dto/cmd/query/list/CategoryMembers.scala`, `dto/cmd/query/prop/ImageInfo.scala`. `DslQuery` (`query/DslQuery.scala`) turns an `Action` into paginated HTTP calls and accumulates results into `Page`/`PageList` objects.
 - JSON responses are parsed with Play JSON `Reads` defined in `json/MwReads.scala`.
 - `query/PageQuery` / `SinglePageQuery` give a fluent, higher-level API on top of `DslQuery` (`bot.page("title").edit(...)`, etc.) — see `ActionLibrary` for usage examples like `message()`/`email()`.
-- `LoginInfo.fromEnv()` reads bot credentials from environment variables for authenticated sessions.
-- **Logging**: Pekko is wired to slf4j (`application.conf`), and `scalawiki-core/src/main/resources/logback.xml` sends everything at INFO to a rolling `logs/scalawiki.log` while the console (stderr) only shows WARN+. Each module with tests ships a `logback-test.xml` (console only) so test output is unaffected. `MwBot.log` is the SLF4J logger `org.scalawiki.MwBotImpl`, which the request lines come from; `scripts/compare/summarize.py` counts them.
+- `LoginInfo.fromEnv()` reads bot credentials from environment variables for authenticated sessions: `SCALAWIKI_LOGIN` and `SCALAWIKI_PASSWORD`, else `MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD`.
+- **Logging**: `scalawiki-core/src/main/resources/logback.xml` sends everything at INFO to a rolling `logs/scalawiki.log` while the console (stderr) only shows WARN+. Each module with tests ships a `logback-test.xml` (console only) so test output is unaffected. `MwBot.log` is the SLF4J logger `org.scalawiki.MwBotImpl`, which the request lines come from; `scripts/compare/summarize.py` counts them. mediawiki4s logs to the JDK's `System.Logger`, which `slf4j-jdk-platform-logging` passes to SLF4J as `ua.org.wikimedia.mediawiki4s`: API warnings at WARN, retries and new logins or tokens at INFO.
 
 ### Contest statistics engine (`scalawiki-wlx`)
 

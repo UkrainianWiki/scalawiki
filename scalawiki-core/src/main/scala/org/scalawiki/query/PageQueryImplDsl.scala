@@ -13,6 +13,7 @@ import org.scalawiki.dto.cmd.query.prop._
 import org.scalawiki.dto.cmd.query.prop.rvprop.RvProp
 import org.scalawiki.dto.{MwException, Namespace, Page}
 import org.scalawiki.json.MwReads._
+import org.scalawiki.transport.EditFailure
 import org.scalawiki.util.{DryRun, WriteWatcher}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.{PageId => WikiPageId, RevisionId}
@@ -212,10 +213,10 @@ class PageQueryImplDsl(
         Map("bot" -> "x", "assert" -> "bot", "token" -> token.getOrElse(other.token))
 
       other
-        .post(editResponseReads, params)
-        .map { result =>
-          if (result == Succeeded) result
-          else throw MwException("edit-failure", s"action=edit answered result=$result")
+        .post(editReads, params)
+        .map { edit =>
+          if ((edit \ "result").asOpt[String].contains(Succeeded)) Succeeded
+          else throw MwException(EditFailure.Code, EditFailure.info(edit))
         }
         .recoverWith {
           // for the next edits; this one is not repeated
@@ -254,8 +255,10 @@ class PageQueryImplDsl(
   }
 
   /** Uploads the local file and completes with `"Success"`. It is sent again only as an [[edit]]
-    * is. Warnings of the wiki, unless they are ignored, fail it with an [[MwException]] of the code
-    * `upload-warning` that names them: the file is not published then.
+    * is. The file is read when the turn of this write comes, which may be long after the call, so
+    * it must stay unchanged until the future completes. Warnings of the wiki, unless they are
+    * ignored, fail it with an [[MwException]] of the code `upload-warning` that names them: the
+    * file is not published then.
     */
   override def upload(
       filename: String,

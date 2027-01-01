@@ -13,10 +13,9 @@
         </encoder>
     </appender>
 
-    <!-- Keep the per-request GET/POST chatter of MwBot.log, and Pekko's own logging
-         (wired to slf4j in main/resources/application.conf), off the console,
-         matching the other modules' logback-test.xml. -->
-    <logger name="org.apache.pekko" level="WARN"/>
+    <!-- Keep the per-request GET/POST chatter of MwBot.log and mediawiki4s's retry
+         notices off the console, matching the other modules' logback-test.xml. -->
+    <logger name="ua.org.wikimedia.mediawiki4s" level="WARN"/>
     <logger name="org.scalawiki.MwBotImpl" level="WARN"/>
     <logger name="org.mockserver" level="${mockserver.logLevel:-WARN}"/>
 

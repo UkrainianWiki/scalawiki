@@ -18,6 +18,10 @@ class WikiConfigsSpec extends Specification {
         "http://localhost:8080/w/api.php"
     }
 
+    "waits" in {
+      config().readTimeout === 5.minutes
+    }
+
     "concurrency, assertion and interval" in {
       val c = config()
       c.maxConcurrent === 2

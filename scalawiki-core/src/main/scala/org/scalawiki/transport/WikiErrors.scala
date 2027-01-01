@@ -27,6 +27,8 @@ private[scalawiki] object WikiErrors {
 
   @tailrec
   private def codeAndInfo(error: Throwable): Option[(String, String)] = error match {
+    case ApiError(EditFailure.Code, _, _, edit, _) =>
+      Some(EditFailure.Code -> EditFailure.info(UjsonToPlay(edit)))
     case e: ApiError               => Some(e.code -> e.info)
     case e: HttpError              => Some(e.status.toString -> explanation(e.body))
     case LoginFailed(result, why)  => Some(s"login-$result" -> why.getOrElse(""))

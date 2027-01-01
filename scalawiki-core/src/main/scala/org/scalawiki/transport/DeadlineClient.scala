@@ -20,10 +20,10 @@ import scala.concurrent.duration.FiniteDuration
 /** The JDK's client with a deadline on a whole exchange, its body included. A request's own timeout
   * ends when the head of the answer is there, so a body that stalls would be waited for for ever.
   *
-  * At the deadline the exchange is cancelled and its body closed, which closes the connection and
-  * wakes a thread that reads the body; what waits for either gets an `HttpTimeoutException`. Only
-  * `sendAsync` is there, with a body given as an `InputStream`, as sttp uses it; that is enough for
-  * its `HttpClientFutureBackend`.
+  * At the deadline the exchange is cancelled and its body closed, which closes the connection
+  * (HTTP/1.1) or resets the stream (HTTP/2), and wakes a thread that reads the body; what waits for
+  * either gets an `HttpTimeoutException`. Only `sendAsync` is there, with a body given as an
+  * `InputStream`, as sttp uses it; that is enough for its `HttpClientFutureBackend`.
   */
 private[transport] final class DeadlineClient(
     delegate: HttpClient,

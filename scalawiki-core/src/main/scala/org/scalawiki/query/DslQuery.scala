@@ -69,7 +69,7 @@ class DslQuery(
   }
 
   private def failed(error: MwException): Future[PageList] = {
-    if (error.expected) bot.log.warn(s"${bot.host} ${error.code}: ${error.info}")
+    if (error.expected) bot.log.warn(s"${bot.host} ${error.line}")
     else bot.log.error(s"${bot.host} exception $error")
     Future.failed(error)
   }
