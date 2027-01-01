@@ -101,9 +101,11 @@ exactly what wlx needs, rather than by the wrapper.
   the tag and not a snapshot, runs the tests and publishes to GitHub Packages with `GITHUB_TOKEN`;
   no snapshots are published; a published version is never moved or deleted; the root aggregate
   and `scalawiki-bots` are not published.
-- **mediawiki4s is released before phase 2** (owner's decision): a published scalawiki cannot
-  depend on a git commit, so phase 2 depends on mediawiki4s's first release (`v0.1.0` or a
-  milestone) through mediawiki4s's release process (`docs/releasing.md` there; the owner's steps).
+- **mediawiki4s is released before a scalawiki that depends on it is published.** Amended
+  2027-01-01: until that release, phase 2 is built and deployed (the fat jar) on a pinned commit of
+  mediawiki4s's GitHub repository, as an sbt source dependency. A published scalawiki cannot depend
+  on a git commit, so its tags wait for mediawiki4s's first release, through mediawiki4s's release
+  process (`docs/releasing.md` there; the owner's steps).
 - The server (wlm.org.ua) runs `scripts/server/wlx-daily.sh` daily and `wlx-resync.sh` weekly
   from the fat jar, today built from the `daily-server-run` branch. It needs JDK 21 installed
   before phase 1 is deployed. Its `secrets.env` holds `SCALAWIKI_LOGIN`/`SCALAWIKI_PASSWORD`
@@ -190,7 +192,8 @@ syntax fixes (see "wlxjury's surface").
 
 ### Phase 2: scalawiki-core over mediawiki4s (transport swap)
 
-Starts once mediawiki4s's first release is published. `MwBotImpl` holds a `Wiki[Future]` built
+Plan, with its amendments to this section:
+`docs/superpowers/plans/2027-01-01-phase-2-core-over-mediawiki4s.md`. `MwBotImpl` holds a `Wiki[Future]` built
 from the site's endpoint and a `WikiConfig`:
 
 - `get`/`post(Map)` → `wiki.request(ApiRequest(...))`, the body returned as today's `String`.
