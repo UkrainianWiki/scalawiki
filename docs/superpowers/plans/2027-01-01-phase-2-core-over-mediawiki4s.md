@@ -16,10 +16,11 @@
 2. **Dry run stays in scalawiki.** `DryRun` is switched on after bots may already exist, and `WikiConfig.dryRun` is fixed when a `Wiki` is made. `DryRun` is therefore asked at each write, as today, and writes the same files. It now also stops raw writes (`email`), which it misses today.
 3. **`WriteWatcher` keeps its gate.** It is harmless next to mediawiki4s's own write slot, and removing it would only change what "in flight" means in the progress bar.
 
-## Owner's decisions needed
+## Owner's decisions (2027-01-01)
 
-- **Licence (before Task 1 is merged).** scalawiki is under Apache-2.0, mediawiki4s under GPL-3.0-or-later. scalawiki's source can stay Apache-2.0, but a jar that contains or needs mediawiki4s is distributed under the GPL's terms, and so is a program that uses it, wlxjury included. Either that is accepted and stated in the README, or mediawiki4s's core gets another licence (its owners' decision).
-- **Write interval (before Task 6 is merged).** Today edits go out with no pause, two at a time. mediawiki4s sends one at a time; its default pause is 10 s. The daily WLM run saves 479 pages (phase 1's dry runs), so a pause of 1 s adds about 8 minutes and one of 10 s about 80, beside the time lost by sending one at a time. This plan sets **1 s**, changed with `SCALAWIKI_WRITE_INTERVAL` (seconds); 0 is the nearest to today.
+- **Licence: the GPL is accepted for scalawiki.** scalawiki's source stays under Apache-2.0; a jar that contains or needs mediawiki4s (GPL-3.0-or-later) is distributed under the GPL's terms, and so is a program that uses it, wlxjury included. The README and the release notes say so.
+- **Write interval: as now, no pause** (`writeInterval = 0`). The daily WLM run saves 479 pages (phase 1's dry runs), so each second of pause would add about 8 minutes. `SCALAWIKI_WRITE_INTERVAL` (seconds) sets one. What does change: mediawiki4s sends the writes of a wiki one at a time, where today two go out together.
+- **No benchmarks yet.** Tasks 1–7 run no performance comparison; all of it is Task 8, started only when the owner says so.
 
 ## Global Constraints
 
@@ -67,8 +68,8 @@
   c.maxConcurrent === 2
   c.assertAs === AssertAs.User
   c.anonymousWrites === false
-  c.writeInterval === 1.second
-  WikiConfigs.forSite(Site.commons, Map("SCALAWIKI_WRITE_INTERVAL" -> "0")).writeInterval === 0.seconds
+  c.writeInterval === 0.seconds
+  WikiConfigs.forSite(Site.commons, Map("SCALAWIKI_WRITE_INTERVAL" -> "2")).writeInterval === 2.seconds
   WikiConfigs.forSite(Site.commons, Map("SCALAWIKI_WRITE_INTERVAL" -> "x")) must throwA[IllegalArgumentException]
 }
 "user agent" in {
@@ -83,7 +84,7 @@
 - [ ] **Step 3: Implement** `WikiConfigs.forSite`; the spec passes.
 - [ ] **Step 4: CI.** Cache `~/.sbt/1.0/staging` with a key that holds `project/Dependencies.scala`'s hash. Check that `sbt test` at the root runs no mediawiki4s test (the aggregate lists scalawiki's projects only): the log names no `ua.org.wikimedia` suite.
 - [ ] **Step 5: Publish guard.** In `publish.yml`, before "Test": `sbt -batch scalawiki-core/makePom`, then fail with `::error::scalawiki-core depends on an unpublished mediawiki4s` when the POM names a `mediawiki4s` version that contains `SNAPSHOT`. Run the same shell lines locally: they must fail now.
-- [ ] **Step 6: README**: how the dependency is pinned, how to move the pin, how to try a local mediawiki4s (`publishLocal` there and a `-Dscalawiki.mediawiki4s={version}` switch in `build.sbt` that replaces the `ProjectRef`s by library dependencies), and the licence note as the owner decided.
+- [ ] **Step 6: README**: how the dependency is pinned, how to move the pin, how to try a local mediawiki4s (`publishLocal` there and a `-Dscalawiki.mediawiki4s={version}` switch in `build.sbt` that replaces the `ProjectRef`s by library dependencies), and the licence note (Owner's decisions).
 - [ ] **Step 7: Whole suite**; expected 0 failed. Commit; pull request "build: mediawiki4s from a pinned GitHub commit".
 
 ### Task 2: the parser reads both answer formats
@@ -135,7 +136,7 @@
 
 - [ ] **Step 1: Write the failing spec** in `StatisticsCsvCacheSpec`'s style: an `ImageDbProvider` without an `imageQuery` uses the shared Commons bot (`MwBot.fromSite(Site.commons)`) and creates no `http-cache/` in the working folder.
 - [ ] **Step 2: Implement:** both uses become `ImageQuery.create(using MwBot.fromSite(site))`.
-- [ ] **Step 3: Check the requests** — `compare-runs.sh --scenarios cached --cache-removed` against master's jar. Expected: dry-run and caches the same, except for what the ukwiki files show fresh; requests no more than the old jar's requests plus its cache hits.
+- [ ] **Step 3: Check one run by hand:** an anonymous wlx dry run on a copy of the caches ends with status 0 and creates no `http-cache/`. The comparison of requests with the old jar is Task 8's.
 - [ ] **Step 4: Whole suite**; commit; pull request "core: no http-cache request cache".
 
 ### Task 5: MwBot over mediawiki4s
@@ -208,13 +209,13 @@
   - `bot.post(Map)` and `get(Map)` return the **new format** (`formatversion=2`): `query.pages` is an array, flags are `true`, text is under `content`. Code that reads the body itself must change. wlxjury has such code: one check reads `pages` as an object and would silently find no missing pages;
   - an API error fails the `Future` with `MwException`; it is no longer a body to inspect;
   - `MwBot.system`, `HttpClientPekko`, `CachedBot`, `QueryProgress` and the artifact `http-extensions` are gone; `bot.log` is an SLF4J logger; `pimpFuture`'s `await` takes a `Duration`, so an implicit Pekko `Timeout` in scope is no longer picked up;
-  - anonymous writes fail before anything is sent; writes go out one at a time; `SCALAWIKI_WRITE_INTERVAL`; the licence note.
+  - anonymous writes fail before anything is sent; writes go out one at a time, without a pause unless `SCALAWIKI_WRITE_INTERVAL` sets one; the licence note.
 - [ ] **Step 5: wlxjury.** On the draft Scala 3 branch's code, in a throwaway local branch that is never pushed, compile against this build (`publishLocal` of both projects, removed afterwards) and run its import specs (`services.imports`). Every error and failure is explained by a line of the release notes, or fixed here.
 - [ ] **Step 6: Whole suite**; commit; pull request "build: Pekko, http-extensions and retry removed".
 
 ### Task 8: the check on the final version
 
-The rerun the owner asked to have on the final version: it covers phase 1's open points too.
+**Not started until the owner says so** ("Do not benchmark yet"). The rerun the owner asked to have on the final version: it covers phase 1's open points too.
 
 - [ ] **Step 1: Ask the owner for a quiet window.** The known cost is about an hour for resync; fresh is "hours of requests" (`docs/migration/perf/phase-0.md`).
 - [ ] **Step 2: Comparison A, the server before and after** — the `0.7.0` jar on JDK 17 against the new jar on JDK 21: `cached`, `resync`, `fresh`, `wle`, with `--cache-removed`, on copies of the server's caches. Expected: the same dry-run text and caches, except for edits made between the runs, the fresh ukwiki files and #758's known changes of scores. To keep #758 apart, the old jar is `0.7.0` with #758 applied, built locally.
