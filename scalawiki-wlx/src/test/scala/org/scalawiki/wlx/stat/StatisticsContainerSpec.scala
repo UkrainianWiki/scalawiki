@@ -139,8 +139,8 @@ class StatisticsContainerSpec extends ContainerSpec {
 
       // the lists are gone through twice, for the year and for all years
       ended.unsaved === Seq(recentlyTaken, popular, list, list).map(edit)
-      // and the two reports fail as steps too; of the lists only the writes are counted
-      ended.failures === 6
+      // and each of these four writes fails its step too: the two reports and the two passes
+      ended.failures === 8
       wiki.texts(list) === Seq(listText(""))
       wiki.revisions(popular) must beEmpty
     }
