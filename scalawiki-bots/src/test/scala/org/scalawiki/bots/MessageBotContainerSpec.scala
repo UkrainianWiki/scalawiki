@@ -23,8 +23,6 @@ class MessageBotContainerSpec extends ContainerSpec {
       "query" \ "pages" \ 0 \ "links").asOpt[Seq[JsObject]].getOrElse(Nil)
     links.map(link => (link \ "title").as[String]).toSet must be_==(pages.toSet).eventually
 
-    val dir = Files.createTempDirectory("message-bot")
-    Files.writeString(dir.resolve("emails.txt"), mailedBefore)
     val settings = Map(
       "host" -> WikiContainer.Host,
       "users.list" -> list,
@@ -34,7 +32,10 @@ class MessageBotContainerSpec extends ContainerSpec {
       "email.subject" -> "Лист про сувеніри",
       "email.body" -> "Доброго дня, %s!"
     )
-    BotProcess.run(wiki, wiki.botAccount, dir, settings)
+    withTempDir("message-bot") { dir =>
+      Files.writeString(dir.resolve("emails.txt"), mailedBefore)
+      BotProcess.run(wiki, wiki.botAccount, dir, settings)
+    }
   }
 
   private def subjects(address: String) = wiki.mails(address).map(_.subject)

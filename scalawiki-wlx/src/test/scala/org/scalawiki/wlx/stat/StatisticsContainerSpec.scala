@@ -7,7 +7,7 @@ import org.scalawiki.wlx.dto.Contest
 import org.scalawiki.wlx.query.{ImageQuery, MonumentQuery}
 import play.api.libs.json.JsObject
 
-import java.nio.file.{Files, Path, Paths}
+import java.nio.file.{Files, Paths}
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 
@@ -25,7 +25,11 @@ class StatisticsContainerSpec extends ContainerSpec {
   private val objects = "Commons:Wiki Loves Monuments 2024 in Ukraine/" +
     "Number of objects pictured by uploader"
   private val popular = "Commons:Wiki Loves Monuments in Ukraine/Most photographed objects"
+  private val recentlyTaken = "Commons:Wiki Loves Monuments 2024 in Ukraine/RecentlyTaken"
   private val regions = "Commons:Wiki Loves Monuments in Ukraine/Regional statistics"
+
+  /** An edit in the words of [[WriteWatcher]]. */
+  private def edit(page: String) = s"edit localhost / Title($page)"
 
   private def row(id: String, name: String, photo: String) =
     s"{{ВЛП-рядок\n| ID = $id\n| назва = $name\n| фото = $photo\n| галерея = \n}}"
@@ -63,17 +67,20 @@ class StatisticsContainerSpec extends ContainerSpec {
     ()
   }
 
-  /** Runs the statistics as its `main` does, with the bot of `account` for every wiki.
-    *
-    * @return
-    *   the number of failures, which is the exit status
+  /** @param failures
+    *   their number, which is the exit status
+    * @param unsaved
+    *   the writes that failed, in the words of [[WriteWatcher]], sorted
     */
-  private def run(account: Account, config: StatConfig): Int = {
+  private case class Ended(failures: Int, unsaved: Seq[String])
+
+  /** Runs the statistics as its `main` does, with the bot of `account` for every wiki. */
+  private def run(account: Account, config: StatConfig): Ended = keepingRecentlyTaken {
     val bot = wiki.bot(account)
     hosts.foreach(MwBot.cache.put(_, Future.successful(bot)))
     WriteWatcher.enable()
-    try
-      new Statistics(
+    try {
+      val failures = new Statistics(
         contest,
         startYear = Some(year),
         monumentQuery = MonumentQuery.create(contest)(using bot),
@@ -81,16 +88,28 @@ class StatisticsContainerSpec extends ContainerSpec {
         bot = bot,
         config = Some(config)
       ).run(total = false)
-    finally {
+      Ended(failures, WriteWatcher.recordedFailures.map { case (write, _) => write }.sorted)
+    } finally {
       WriteWatcher.reset()
       hosts.foreach(MwBot.cache.remove)
-      Files.deleteIfExists(recentlyTaken)
-      ()
     }
   }
 
-  /** A report leaves it in the working directory. */
-  private val recentlyTaken: Path = Paths.get("RecentlyTaken.sql")
+  /** A report writes `RecentlyTaken.sql` to the working directory. One that was there before, from
+    * a real run, is set aside meanwhile.
+    */
+  private def keepingRecentlyTaken[T](body: => T): T = {
+    val file = Paths.get("RecentlyTaken.sql")
+    val aside = Paths.get("RecentlyTaken.sql.before-container-spec")
+    val wasThere = Files.exists(file)
+    if (wasThere) Files.move(file, aside)
+    try body
+    finally {
+      Files.deleteIfExists(file)
+      if (wasThere) Files.move(aside, file)
+      ()
+    }
+  }
 
   private def changes: Seq[JsObject] =
     (wiki.query("list" -> "recentchanges", "rclimit" -> "max") \ "query" \ "recentchanges")
@@ -99,30 +118,36 @@ class StatisticsContainerSpec extends ContainerSpec {
   "the statistics of a contest" should {
     "change nothing in a dry run, and leave the pages in files" in {
       made
-      val dir = Files.createTempDirectory("statistics-dry-run")
       val before = changes
 
-      DryRun.enable(dir.toString)
-      val failures =
-        try run(wiki.botAccount, reports)
-        finally DryRun.reset()
+      withTempDir("statistics-dry-run") { dir =>
+        DryRun.enable(dir.toString)
+        val ended =
+          try run(wiki.botAccount, reports)
+          finally DryRun.reset()
 
-      failures === 0
-      changes === before
-      val saved = dir.resolve("localhost").resolve("Вікіпедія_Вікі любить пам'ятки_Приклад.wiki")
-      Files.readString(saved) must contain("Дім")
+        ended === Ended(0, Nil)
+        changes === before
+        val saved = dir.resolve("localhost").resolve("Вікіпедія_Вікі любить пам'ятки_Приклад.wiki")
+        Files.readString(saved) must contain("Дім")
+      }
     }
 
     "count every report that could not be published" in {
       made
-      run(wiki.userAccount, fewReports) must beGreaterThan(0)
+      val ended = run(wiki.userAccount, fewReports)
+
+      // the lists are gone through twice, for the year and for all years
+      ended.unsaved === Seq(recentlyTaken, popular, list, list).map(edit)
+      // and the two reports fail as steps too; of the lists only the writes are counted
+      ended.failures === 6
       wiki.texts(list) === Seq(listText(""))
       wiki.revisions(popular) must beEmpty
     }
 
     "fill the list and publish the reports" in {
       made
-      run(wiki.botAccount, reports) === 0
+      run(wiki.botAccount, reports) === Ended(0, Nil)
 
       val texts = wiki.texts(list)
       texts must haveSize(2)

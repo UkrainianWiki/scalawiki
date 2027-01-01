@@ -6,6 +6,7 @@ import org.scalawiki.container.{Account, WikiContainer}
 import java.nio.file.{Files, Path, Paths}
 import java.util.concurrent.TimeUnit
 import scala.jdk.CollectionConverters._
+import scala.util.Try
 
 /** Runs the real `main` of a bot in a JVM of its own, against the container. */
 object BotProcess {
@@ -59,12 +60,22 @@ object BotProcess {
     environment.put(Password, account.password)
 
     val process = builder.start()
+    def stop(): Unit = {
+      process.destroyForcibly()
+      ()
+    }
+    // for when sbt or a person ends this JVM before the program has ended
+    val hook =
+      try sys.addShutdownHook(stop())
+      catch { case e: IllegalStateException => stop(); throw e }
     try {
       if (!process.waitFor(LimitMinutes, TimeUnit.MINUTES))
         sys.error(s"the program did not end by itself:\n${Files.readString(output)}")
       Ended(process.exitValue, Files.readString(output))
     } finally {
-      process.destroyForcibly()
+      stop()
+      // refused when this JVM is ending already
+      Try(hook.remove())
       ()
     }
   }

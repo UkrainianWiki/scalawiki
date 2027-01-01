@@ -9,6 +9,8 @@ import java.nio.file.{Files, Path}
 import javax.imageio.ImageIO
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Future}
+import scala.jdk.CollectionConverters._
+import scala.util.Using
 
 /** A spec that runs bots against a real MediaWiki in Docker, only with
   * `-Dscalawiki.container=true`. The wiki is one for all the specs of a module, so each example
@@ -32,6 +34,16 @@ trait ContainerSpec extends Specification {
     now(work) must throwA[MwException].like { case e: MwException =>
       (e.code === code).and(e.info must contain(info))
     }
+
+  /** Gives a directory to `body`, and removes it with all that is in it. */
+  def withTempDir[T](name: String)(body: Path => T): T = {
+    val dir = Files.createTempDirectory(name)
+    try body(dir)
+    finally {
+      val all = Using.resource(Files.walk(dir))(_.iterator.asScala.toVector)
+      all.reverse.foreach(Files.delete)
+    }
+  }
 
   /** A small picture; another `seed` gives another file. */
   def png(seed: Int): Path = {

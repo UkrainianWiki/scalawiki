@@ -216,7 +216,9 @@ final class WikiContainer private () {
 
 object WikiContainer {
 
-  val Image = "mediawiki:1.47"
+  /** MediaWiki 1.47.2: the multi-platform index behind `mediawiki:1.47` on 2027-01-01. */
+  val Image =
+    "mediawiki@sha256:6d864b91c32430983e5fd0f3167f35615f437fb7ccef8a525bc22ef566256de0"
 
   private val SiteName = "ScalawikiContainer"
 
@@ -231,6 +233,7 @@ object WikiContainer {
   private lazy val started: Try[WikiContainer] =
     Try {
       if (!isEnabled) sys.error("the container specs need -Dscalawiki.container=true")
+      requireNoOtherHosts()
       if (!DockerClientFactory.instance.isDockerAvailable)
         sys.error("-Dscalawiki.container=true needs Docker, and no Docker answers here")
       new WikiContainer
@@ -249,7 +252,26 @@ object WikiContainer {
     Site.host(Host, "http", Some(port))
   }
 
-  /** What keeps a container spec off every other wiki, with the hosts that the build leaves out. */
+  /** Fails unless this JVM knows no host but this machine, as `build.sbt` starts it. With the
+    * switch alone, in an IDE say, a bot with a built-in address would reach the real wiki.
+    *
+    * The property is looked at first, so that no name is looked up without it. The name is tried
+    * too, because Java reads the property only once: one that is set later does nothing.
+    */
+  def requireNoOtherHosts(): Unit = {
+    val guarded = sys.props.contains(HostsFile) && Try(InetAddress.getByName(RealWiki)).isFailure
+    if (!guarded)
+      sys.error(
+        "the container specs run only in a JVM that cannot find the real wikis: start it with " +
+          s"-D$HostsFile={path of scalawiki-core/src/test/resources/container/hosts}"
+      )
+  }
+
+  private val HostsFile = "jdk.net.hosts.file"
+
+  private val RealWiki = "commons.wikimedia.org"
+
+  /** What keeps a container spec off every other wiki, with [[requireNoOtherHosts]]. */
   private def requireLoopback(host: String): Unit =
     if (!InetAddress.getAllByName(host).forall(_.isLoopbackAddress))
       sys.error(s"the container specs log in and write on this machine only, not on $host")
