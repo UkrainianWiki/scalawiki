@@ -88,11 +88,11 @@ object RatingListFiller {
     }
     val updater =
       new RatingUpdater(ratings(monumentDb, Rater.create(stat)), paramName(stat))
-    for {
-      _ <- ListUpdater.updateLists(monumentDb, updater)
+    ListUpdater.inOrder(
+      () => ListUpdater.updateLists(monumentDb, updater),
       // thematic nominations live on their own list pages, like ImageFiller does
-      _ <- ListUpdater.updateSpecialNominationLists(stat, updater)
-    } yield ()
+      () => ListUpdater.updateSpecialNominationLists(stat, updater)
+    )
   }
 }
 

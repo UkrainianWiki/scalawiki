@@ -56,7 +56,7 @@ trait SinglePageQuery {
       summary: Option[String] = None,
       section: Option[String] = None,
       token: Option[String] = None,
-      multi: Boolean = true,
+      multi: Boolean = false,
       basetimestamp: Option[ZonedDateTime] = None,
       baseRevId: Option[Long] = None,
       startTimestamp: Option[ZonedDateTime] = None
@@ -67,12 +67,15 @@ trait SinglePageQuery {
     * @param filename
     *   the path of the file; it is read when the turn of this write comes, which may be long after
     *   the call, so the file must stay unchanged until the future completes
+    * @param ignoreWarnings
+    *   publishes the file in spite of the wiki's warnings, over one of the same name too; without
+    *   it an upload with warnings fails
     */
   def upload(
       filename: String,
       text: Option[String] = None,
       comment: Option[String] = None,
-      ignoreWarnings: Boolean = true
+      ignoreWarnings: Boolean = false
   ): Future[String]
 
   def withContext(context: Map[String, String]): SinglePageQuery

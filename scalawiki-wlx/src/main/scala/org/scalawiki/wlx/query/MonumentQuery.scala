@@ -10,11 +10,13 @@ import org.scalawiki.wlx.WlxTemplateParser
 import org.scalawiki.wlx.dto.lists.OtherTemplateListConfig
 import org.scalawiki.wlx.dto.{Contest, Monument}
 import org.scalawiki.wlx.stat.progress.Progress
+import org.slf4j.LoggerFactory
 
 import java.time.ZonedDateTime
 import scala.collection.mutable.ArrayBuffer
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
+import scala.util.control.NonFatal
 
 trait MonumentQuery {
 
@@ -63,7 +65,11 @@ class MonumentQueryApi(
     extends MonumentQuery
     with QueryLibrary {
 
+  private val logger = LoggerFactory.getLogger(classOf[MonumentQueryApi])
+
   val host = getHost.get
+
+  private def differentRegionIdsPage = s"Вікіпедія:${contest.name}/differentRegionIds"
 
   val defaultListConfig = contest.uploadConfigs.head.listConfig
 
@@ -225,8 +231,11 @@ class MonumentQueryApi(
     ).flatMap { monuments =>
       if (date.isEmpty && reportDifferentRegionIds) {
         bot
-          .page(s"Вікіпедія:${contest.name}/differentRegionIds")
+          .page(differentRegionIdsPage)
           .edit(differentRegionIds.sorted.mkString("\n"))
+          // the lists are read, whatever becomes of this page; WriteWatcher counts the failure,
+          // unless it is an edit conflict
+          .recover { case NonFatal(e) => logger.warn(s"$differentRegionIdsPage not saved: $e") }
           .map(_ => monuments)
       } else {
         Future.successful(monuments)

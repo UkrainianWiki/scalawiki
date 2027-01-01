@@ -78,7 +78,7 @@ class MessageBotSpec extends Specification with MockBotSpec {
       )
 
     "be what the bot reads" in {
-      val bot = new MessageBot(MessageBot.settings("flashmob.conf").get)
+      val bot = new MessageBot(MessageBot.settings("resource:flashmob.conf").get)
 
       bot.host === "uk.wikipedia.org"
       bot.userListPage === "Вікіпедія:Вікіфлешмоб 2016/Сувеніри"
@@ -119,12 +119,19 @@ class MessageBotSpec extends Specification with MockBotSpec {
       }
     }
 
-    "read its settings from a file before a resource" in {
+    "read its settings from the file of this name" in {
       val file = Files.createTempFile("message-bot", ".conf")
       try {
         Files.writeString(file, "host = \"wiki.example.org\"")
         MessageBot.settings(file.toString).map(_.getString("host")) === Some("wiki.example.org")
       } finally Files.delete(file)
+    }
+
+    "read a shipped resource only when asked for one" in {
+      // the working directory of the tests has no such file
+      MessageBot.settings("flashmob.conf") must beNone
+      MessageBot.settings("resource:flashmob.conf") must beSome
+      MessageBot.settings("resource:no-such-settings.conf") must beNone
     }
   }
 

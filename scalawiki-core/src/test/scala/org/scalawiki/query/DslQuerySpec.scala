@@ -6,6 +6,7 @@ import org.scalawiki.MwBot
 import org.scalawiki.dto.MwException
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.cmd.query.{Query, TitlesParam}
+import org.scalawiki.util.LogLines
 import org.slf4j.LoggerFactory
 import org.specs2.mutable.Specification
 import play.api.libs.json.Json
@@ -46,6 +47,18 @@ class DslQuerySpec extends Specification with IdiomaticMockito {
 
       titles(bot) === Seq("Example")
       bot.json(Map.empty).await === Json.parse(answer)
+    }
+
+    "log the parameters of the action" in {
+      val name = "DslQuerySpec.log"
+      val bot = posting(Mockito.mock(classOf[MwBot]), Future.successful(answer))
+      Mockito.doReturn(LoggerFactory.getLogger(name)).when(bot).log
+
+      val lines = LogLines.events(name)(new DslQuery(action, bot).run().await)
+        .map(_.getFormattedMessage)
+
+      lines must haveSize(2)
+      lines must contain(endWith(action.pairs.toString)).forall
     }
 
     "fail with the error that post fails with" in {

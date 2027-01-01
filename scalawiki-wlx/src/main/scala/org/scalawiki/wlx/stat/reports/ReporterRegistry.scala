@@ -132,10 +132,10 @@ class ReporterRegistry(
     val imageDb = totalImageDb
     if (cfg.fillLists) {
       step("fillLists (all years)") {
-        for {
-          _ <- ImageFiller.fillLists(monumentDb.get, imageDb)
-          _ <- fillSpecialNominationLists(imageDb)
-        } yield ()
+        ListUpdater.inOrder(
+          () => ImageFiller.fillLists(monumentDb.get, imageDb),
+          () => fillSpecialNominationLists(imageDb)
+        )
       }
     }
 

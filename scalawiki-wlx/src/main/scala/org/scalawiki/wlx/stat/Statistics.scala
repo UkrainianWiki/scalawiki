@@ -205,7 +205,7 @@ class Statistics(
     * wiki write has settled.
     *
     * @return the number of failures (report steps that threw + wiki writes that
-    *         errored). 0 means a clean run.
+    *         failed or did not finish). 0 means a clean run.
     */
   def run(total: Boolean): Int = {
     Progress.configure(config.progress)
@@ -256,6 +256,20 @@ class Statistics(
 }
 
 object Statistics {
+
+  /** The system keeps eight bits of an exit status, so that of 256 would read as 0. */
+  private val MaxExitStatus = 255
+
+  /** The exit status of a run with this many failures. */
+  private[stat] def exitStatus(failures: Int): Int = math.min(failures, MaxExitStatus)
+
+  /** What fetches the monument lists for a run. A full fetch also writes the wiki's page of lists
+    * with several regions, unless the run only syncs the caches.
+    */
+  private[wlx] def monumentQuery(contest: Contest, config: StatConfig)(implicit
+      bot: MwBot
+  ): MonumentQuery =
+    MonumentQuery.create(contest, reportDifferentRegionIds = !config.resyncOnly)
 
   def main(args: Array[String]): Unit = {
     // logback reads these system properties when it first initialises (about to
@@ -310,7 +324,7 @@ object Statistics {
         val stat = new Statistics(
           contest,
           startYear = Some(cfg.years.head),
-          monumentQuery = MonumentQuery.create(contest, reportDifferentRegionIds = true),
+          monumentQuery = monumentQuery(contest, cfg)(using MwBot.fromHost(MwBot.ukWiki)),
           config = Some(cfg),
           imageQuery = None,
           imageQueryWiki = Some(imageQueryWiki)
@@ -318,7 +332,9 @@ object Statistics {
 
         // rating fill needs the all-time image DB to know which monuments already
         // have photos, even when a single year is requested
-        exitCode = stat.run(total = cfg.resyncOnly || cfg.years.size > 1 || cfg.fillListsRating)
+        exitCode = exitStatus(
+          stat.run(total = cfg.resyncOnly || cfg.years.size > 1 || cfg.fillListsRating)
+        )
       }
     } catch {
       case NonFatal(e) =>

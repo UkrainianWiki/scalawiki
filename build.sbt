@@ -53,6 +53,9 @@ ThisBuild / scmInfo := Some(
   ScmInfo(url("https://github.com/UkrainianWiki/scalawiki"), "scm:git:https://github.com/UkrainianWiki/scalawiki.git")
 )
 
+val LicenseInJar = "META-INF/LICENSE"
+val licenseFile = Def.setting((ThisBuild / baseDirectory).value / "LICENSE")
+
 lazy val commonSettings = Seq(
   organization := "org.scalawiki",
   scalaVersion := Scala3V,
@@ -61,6 +64,14 @@ lazy val commonSettings = Seq(
   javacOptions ++= Seq("--release", "21"),
 //  conflictManager := ConflictManager.strict,
   licenses := Seq(License.GPL3_or_later),
+  // The text of the licence goes with every jar. In the classes' jar it is a resource: the fat jar
+  // is made of resources too.
+  Compile / resourceGenerators += Def.task {
+    val copy = (Compile / resourceManaged).value / LicenseInJar
+    IO.copyFile(licenseFile.value, copy, preserveLastModified = true)
+    Seq(copy)
+  }.taskValue,
+  Compile / packageDoc / mappings += licenseFile.value -> LicenseInJar,
   Keys.resolvers ++= Dependencies.resolvers,
   libraryDependencies ++= Seq(
     Library.Specs2.core % Test,
