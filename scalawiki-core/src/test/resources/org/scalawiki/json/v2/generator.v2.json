@@ -1,0 +1,7 @@
+{"batchcomplete": true, "query": {"pageids": ["-1", "-2", "502", "501", "503"], "pages": [
+  {"ns": 0, "title": "Missing A", "missing": true},
+  {"ns": 0, "title": "Missing B", "missing": true},
+  {"pageid": 501, "ns": 0, "title": "Beta"},
+  {"pageid": 502, "ns": 0, "title": "Alpha"},
+  {"pageid": 503, "ns": 4, "title": "Project:Gamma"}
+]}}

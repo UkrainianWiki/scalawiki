@@ -1,0 +1,3 @@
+{"batchcomplete": true, "query": {"globaluserinfo": {"home": "ukwiki", "id": 7, "registration": "2020-01-02T03:04:05Z", "name": "ExampleUser",
+  "merged": [{"wiki": "ukwiki", "url": "https://uk.example.org", "timestamp": "2020-01-02T03:04:05Z",
+    "method": "login", "editcount": 5, "registration": "2020-01-02T03:04:05Z"}], "editcount": 5, "missing": false}}}
