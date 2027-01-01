@@ -101,7 +101,27 @@ lazy val scalawiki = (project in file("."))
   .dependsOn(core, bots, dumps, wlx, `http-extensions`)
   .aggregate(core, bots, dumps, wlx, `http-extensions`)
 
-lazy val core = Project("scalawiki-core", file("scalawiki-core"))
+// mediawiki4s is not published yet: sbt clones it at the pinned commit and builds it with this
+// build (an sbt source dependency). -Dscalawiki.mediawiki4s={version} takes that published version
+// instead, e.g. one from publishLocal in a local mediawiki4s (README, "mediawiki4s").
+def mediawiki4sProject(id: String) =
+  ProjectRef(uri(s"https://github.com/UkrainianWiki/mediawiki4s.git#$Mediawiki4sCommit"), id)
+lazy val mediawiki4sCore = mediawiki4sProject("core")
+lazy val mediawiki4sTestkit = mediawiki4sProject("testkit")
+
+def withMediawiki4s(project: Project): Project =
+  sys.props.get("scalawiki.mediawiki4s") match {
+    case None => project.dependsOn(mediawiki4sCore, mediawiki4sTestkit % Test)
+    case Some(version) =>
+      project.settings(
+        libraryDependencies ++= Seq(
+          "ua.org.wikimedia" %% "mediawiki4s-core" % version,
+          "ua.org.wikimedia" %% "mediawiki4s-testkit" % version % Test
+        )
+      )
+  }
+
+lazy val core = withMediawiki4s(Project("scalawiki-core", file("scalawiki-core")))
   .settings(commonSettings: _*)
   .settings(libraryDependencies ++= {
     Seq(

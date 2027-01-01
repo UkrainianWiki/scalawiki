@@ -20,6 +20,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+          # Caches ~/.sbt too, so also ~/.sbt/1.0/staging, where sbt clones and builds mediawiki4s
+          # at its pinned commit; the key hashes project/Dependencies.scala, which holds the pin.
           cache: sbt
       - name: Install sbt
         uses: sbt/setup-sbt@ecad189dd245444b9ae0a0cd5922fd938b88906f # v1.5.12

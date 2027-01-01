@@ -60,6 +60,17 @@ jobs:
           [ "$version" = "$TAG" ] || { echo "::error::version $version is not the tag $TAG"; exit 1; }
           [ "$snapshot" = false ] || { echo "::error::$version is a snapshot"; exit 1; }
 
+      # mediawiki4s is built from source (build.sbt) and its build has a snapshot version, which
+      # nobody could resolve: publish nothing while the core POM would name one.
+      - name: mediawiki4s is published
+        run: |
+          set -euo pipefail
+          sbt -batch scalawiki-core/makePom
+          dependencies="$(grep -h -A1 '<artifactId>mediawiki4s-' scalawiki-core/target/scala-*/scalawiki-core_*.pom)"
+          case "$dependencies" in
+            *SNAPSHOT*) echo "::error::scalawiki-core depends on an unpublished mediawiki4s"; exit 1 ;;
+          esac
+
       # Anonymous: no SCALAWIKI_LOGIN / SCALAWIKI_PASSWORD or other wiki credentials anywhere in
       # this workflow; live-wiki specs stay off (no -Dscalawiki.live).
       - name: Test
