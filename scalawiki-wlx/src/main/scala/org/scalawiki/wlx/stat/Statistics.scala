@@ -257,6 +257,14 @@ class Statistics(
 
 object Statistics {
 
+  /** What fetches the monument lists for a run. A full fetch also writes the wiki's page of lists
+    * with several regions, unless the run only syncs the caches.
+    */
+  private[wlx] def monumentQuery(contest: Contest, config: StatConfig)(implicit
+      bot: MwBot
+  ): MonumentQuery =
+    MonumentQuery.create(contest, reportDifferentRegionIds = !config.resyncOnly)
+
   def main(args: Array[String]): Unit = {
     // logback reads these system properties when it first initialises (about to
     // happen, on the first LoggerFactory call below). `--verbose` lifts the
@@ -310,7 +318,7 @@ object Statistics {
         val stat = new Statistics(
           contest,
           startYear = Some(cfg.years.head),
-          monumentQuery = MonumentQuery.create(contest, reportDifferentRegionIds = true),
+          monumentQuery = monumentQuery(contest, cfg)(using MwBot.fromHost(MwBot.ukWiki)),
           config = Some(cfg),
           imageQuery = None,
           imageQueryWiki = Some(imageQueryWiki)
