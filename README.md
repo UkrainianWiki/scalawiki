@@ -49,7 +49,35 @@ credentials += Credentials("GitHub Package Registry", "maven.pkg.github.com",
   "<your GitHub login>", "<classic PAT with read:packages only>")
 ```
 
-To build against a local change instead, run `sbt 'set ThisBuild / version := "0.8.0-SNAPSHOT"' publishLocal` here and depend on `0.8.0-SNAPSHOT`.
+To build against a local change instead, publish it locally as [mediawiki4s](#mediawiki4s) says and depend on `0.8.0-SNAPSHOT`.
+
+# mediawiki4s
+
+`scalawiki-core` depends on [mediawiki4s](https://github.com/UkrainianWiki/mediawiki4s) (`mediawiki4s-core`, and `mediawiki4s-testkit` for its tests), which is not published yet. sbt therefore builds it from source: it clones the repository at one commit into `~/.sbt/1.0/staging` (the first build needs git and takes about a minute more) and compiles it with this build. Its tests do not run here. Until mediawiki4s is published, `scalawiki-core` can be published locally only: the [Publish workflow](.github/workflows/publish.yml) refuses.
+
+**Moving the pin:** put the full hash of a commit of mediawiki4s's `main` with green CI into `Mediawiki4sCommit` in [project/Dependencies.scala](project/Dependencies.scala), never a branch or a tag, then `sbt reload` and `sbt test`.
+
+**Trying a local mediawiki4s:** publish it under a version of its own, in its checkout,
+
+```bash
+sbt 'set ThisBuild / version := "0.0.0-LOCAL"' publishLocal
+```
+
+and build scalawiki against that version instead of the pinned commit:
+
+```bash
+sbt -Dscalawiki.mediawiki4s=0.0.0-LOCAL test
+```
+
+After changing mediawiki4s, publish it under a new version, so that sbt takes the change.
+
+A project that takes scalawiki from `publishLocal` needs the mediawiki4s that scalawiki's POM names, and the pinned build publishes none. So publish mediawiki4s locally as above, and scalawiki against it:
+
+```bash
+sbt -Dscalawiki.mediawiki4s=0.0.0-LOCAL 'set ThisBuild / version := "0.8.0-SNAPSHOT"' publishLocal
+```
+
+**Settings** of the configuration that scalawiki gives mediawiki4s for a wiki, as environment variables: `SCALAWIKI_USER_AGENT` (else `MEDIAWIKI4S_USER_AGENT`, else scalawiki's project page) and `SCALAWIKI_WRITE_INTERVAL`, a pause between writes in whole seconds (none by default).
 
 # Licence
 
