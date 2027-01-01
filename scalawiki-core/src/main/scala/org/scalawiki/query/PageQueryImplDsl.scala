@@ -256,9 +256,9 @@ class PageQueryImplDsl(
 
   /** Uploads the local file and completes with `"Success"`. It is sent again only as an [[edit]]
     * is. The file is read when the turn of this write comes, which may be long after the call, so
-    * it must stay unchanged until the future completes. Warnings of the wiki, unless they are ignored,
-    * fail it with an [[MwException]] of the code `upload-warning` that names them: the file is not
-    * published then.
+    * it must stay unchanged until the future completes. Warnings of the wiki, unless they are
+    * ignored, fail it with an [[MwException]] of the code `upload-warning` that names them: the
+    * file is not published then.
     */
   override def upload(
       filename: String,

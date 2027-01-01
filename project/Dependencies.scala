@@ -16,10 +16,7 @@ object Dependencies {
   val Mediawiki4sCommit = "8d8a4e4dfca72aa55adae98edbb275832e79ffcc"
   val MockitoScalaV = "2.2.5"
   val MockServerV = "5.15.0"
-  val ReactiveStreamsV = "1.0.4"
-  val RetryV = "0.3.6"
   val Scala3V = "3.9.0"
-  val ScalaCheckV = "1.18.1"
   val ScalaCsvV = "2.0.0"
   val ScalaParserCombinatorsV = "2.4.0"
   val ScalaXmlV = "2.3.0"
@@ -36,8 +33,6 @@ object Dependencies {
   )
 
   val overrides = Seq(
-    Library.Pekko.actor,
-    "org.reactivestreams" % "reactive-streams" % ReactiveStreamsV,
     "org.scala-lang.modules" %% "scala-xml" % ScalaXmlV,
     "org.scala-lang.modules" %% "scala-parser-combinators" % ScalaParserCombinatorsV,
     "com.google.guava" % "guava" % GuavaV,
@@ -60,17 +55,6 @@ object Dependencies {
   )
 
   object Library {
-
-    object Pekko {
-      val PekkoV = "1.0.3"
-      val PekkoHttpV = "1.0.1"
-
-      val actor = "org.apache.pekko" %% "pekko-actor" % PekkoV
-      val slf4j = "org.apache.pekko" %% "pekko-slf4j" % PekkoV
-      val stream = "org.apache.pekko" %% "pekko-stream" % PekkoV
-      val http = "org.apache.pekko" %% "pekko-http" % PekkoHttpV
-      val httpCaching = "org.apache.pekko" %% "pekko-http-caching" % PekkoHttpV
-    }
 
     object Play {
       val PlayJsonV = "3.0.6"

@@ -14,7 +14,7 @@
 #           alternating, the median of each metric compared;
 #   resync  wlx-resync.sh --dry-run on a copy of --cache, once per jar;
 #   (cached and resync start from a request cache, as the server's runs find the one the
-#   runs before left: CachedBot keeps http-cache/, and wlx-daily.sh prunes it at 14 days.
+#   runs before left: a jar up to 0.8.0-M1 keeps http-cache/, a later one has none.
 #   Each run gets its own copy of --http-cache, a copy of the server's, when given; else
 #   each jar first makes one unmeasured warm-up run, {out}/warm/{old|new}-1/, the daily
 #   command on a copy of --cache, and each run gets a copy of that run's http-cache/;

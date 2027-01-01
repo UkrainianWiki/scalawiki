@@ -208,6 +208,18 @@ class MwBotSpec extends Specification with MockBotSpec {
       backend.assertExhausted() must not(throwA[Throwable])
     }
 
+    "not promise that it writes nothing, as one without a token does" in {
+      val purge = Map("action" -> "purge", "titles" -> "Example")
+      val withToken = purge + ("token" -> "cafebabe")
+      val answer = """{"purge":[{"ns":0,"title":"Example","purged":true}]}"""
+      val (bot, backend) =
+        scriptedBot()(HttpStub(purge, answer).step, HttpStub(withToken, answer).step)
+
+      bot.post(purge).await === answer
+      bot.post(withToken).await === answer
+      backend.sent.map(_.headers.contains("promise-non-write-api-action")) === Vector(true, false)
+    }
+
     def bodyWith(token: String) = edit + ("token" -> token)
   }
 

@@ -82,7 +82,7 @@ CI or when both streams are redirected it degrades to periodic progress lines in
 
 ## Image CSV cache
 
-By default the stats engine keeps a second-tier cache of contest images as CSV
+By default the stats engine keeps a cache of contest images as CSV
 files under a **`csv-cache/`** directory in the working directory. It is the only
 cache: what the CSVs don't hold is fetched from the wiki in each run.
 
@@ -208,8 +208,7 @@ field. Each script's header explains its options.
 ## Exit behaviour and publishing
 
 The stats engine now **waits for every wiki edit/upload to finish and then
-exits** (previously it hung after the reports, and edits still in flight when it
-was killed just didn't publish). On completion it prints a `Publish summary`:
+exits**. On completion it prints a `Publish summary`:
 
 * `OK (N wiki writes)` — every report step ran and every edit landed.
 * `INCOMPLETE` — lists the report steps that threw and the wiki writes that
@@ -217,9 +216,16 @@ was killed just didn't publish). On completion it prints a `Publish summary`:
   longer aborts the rest. An upload that the wiki answers with a warning (a file
   of that name exists, say) is not published and counts as errored.
 
-Wiki writes are throttled (default 4 concurrent) so a report that fans out many
-edits no longer overruns the 2-connection pool and silently drops the surplus.
-Override with `JAVA_OPTS="-Dscalawiki.write.maxConcurrent=8"` if needed.
+Wiki writes wait in a queue, which hands over 4 at once
+(`JAVA_OPTS="-Dscalawiki.write.maxConcurrent=8"` changes that); the writes of one
+wiki are sent one after another, with at most 2 requests (reads and writes) in
+flight per wiki. `SCALAWIKI_WRITE_INTERVAL=2` in the environment adds a pause of
+2 seconds between the writes of a wiki; by default there is none.
+
+A request that the wiki refuses because it is busy (`maxlag`, `ratelimited`, HTTP
+429) is sent again, up to 10 attempts with growing pauses, and each retry is a line in
+`logs/scalawiki.log`. An edit or an upload whose outcome is unknown (a lost answer,
+HTTP 503) is not sent again and counts as errored: it may be saved.
 
 ## Common invocations
 
@@ -354,8 +360,8 @@ Each run gets a fresh folder `{out}/{scenario}/{old|new}-{n}/` with copies of
 never two at once.
 
 The `cached` and `resync` runs also start from a request cache, `http-cache/`,
-as the server's runs find the one earlier runs left (`CachedBot` keeps it;
-`wlx-daily.sh` deletes entries older than 14 days): each run gets its own copy
+as a server's runs with a jar up to `0.8.0-M1` find the one earlier runs left
+(later jars neither read nor write it): each run gets its own copy
 of `--http-cache`, a copy of the server's, or without it a copy of what one
 unmeasured warm-up run per jar (`{out}/warm/{old|new}-1/`, the daily command)
 left; a warm-up run that fails (or runs out of memory) fails the `cached` and
@@ -371,7 +377,9 @@ The scenarios (all four by default):
 | `wle`    | `run-stats.sh --campaign wle-ua --year {wle-year} --regional-stat --authors-stat --special-nominations --dry-run --no-progress` (`--wle-year` defaults to last year) | one per jar |
 
 The runs are **anonymous and publish nothing**: the script unsets
-`SCALAWIKI_LOGIN` and `SCALAWIKI_PASSWORD` and every command has `--dry-run`.
+`SCALAWIKI_LOGIN` and `SCALAWIKI_PASSWORD` (and mediawiki4s's
+`MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD`) and every command has
+`--dry-run`.
 They use the server's JVM options: `-Xmx1g -XX:+ExitOnOutOfMemoryError` plus
 `run-stats.sh`'s string deduplication, headless and UTF-8 flags.
 
