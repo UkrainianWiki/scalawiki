@@ -5,10 +5,13 @@ import org.mockito.Mockito
 import org.scalawiki.dto.MwException
 import org.scalawiki.util._
 import org.specs2.mutable.Specification
-import ua.org.wikimedia.mediawiki4s.testkit.{Reply, Step}
+import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step}
 
 import java.net.SocketException
 import java.nio.file.Files
+import java.util.concurrent.TimeoutException
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
 
 class EmailSpec extends Specification with MockBotSpec {
 
@@ -46,6 +49,16 @@ class EmailSpec extends Specification with MockBotSpec {
       send(getBot(HttpStub.token("t"), HttpStub(email, failed))) must throwA[MwException].like {
         case e: MwException => (e.code, e.info) === ("php-mail-error", "no server")
       }
+    }
+
+    "be waited for longer than the bot waits, since it goes out all the same" in {
+      val backend = ScriptedBackend.future(HttpStub(email, mailed).step)
+      // the turn of this mail comes after the time that `await` gives a request
+      val busy = new MwBotImpl(host, backend, testConfig(_)) {
+        override def token: String = "t"
+        override def await[T](future: Future[T]): T = throw new TimeoutException("too long")
+      }
+      send(busy) === mailed
     }
 
     "not be sent again when it may have gone out" in {
