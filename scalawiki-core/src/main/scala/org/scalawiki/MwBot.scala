@@ -11,7 +11,7 @@ import org.slf4j.{Logger, LoggerFactory}
 import play.api.libs.json._
 import sttp.client4.Backend
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, FilePart, ParamValue}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.{LoginFailed, Wiki, WikiConfig}
 
@@ -268,18 +268,30 @@ class MwBotImpl(
     val read = answer.map { json =>
       json.validate(using reads).getOrElse(throw MwException("", Json.stringify(json)))
     }
-    read.failed.foreach {
-      // Expected errors (edit conflicts, an expired CSRF token, replication lag / rate limiting)
-      // are recovered by whoever asked: logged without a stack trace, so that a normal,
-      // self-correcting event on a long run doesn't read as a failure. Throttling stays at WARN so
-      // the operator sees it; conflicts / token refresh are routine.
-      case e: MwException if e.transient && e.code != "badtoken" =>
-        log.warn(s"mediawiki ${e.code}: ${e.info} — backing off")
-      case e: MwException if e.expected => log.info(s"mediawiki ${e.code}: ${e.info}")
-      case e                            => log.error("mediawiki error", e)
-    }
-    read
+    logFailure(read)
   }
+
+  private def logFailure[T](answer: Future[T]): Future[T] = {
+    answer.failed.foreach {
+      // Without a stack trace: a conflict is recovered by whoever asked, and the others say that
+      // the wiki stayed busy, or refused the new token too, until the attempts ended.
+      case e: MwException if e.conflict  => log.info(s"mediawiki ${e.code}: ${e.info}")
+      case e: MwException if e.transient => log.warn(s"mediawiki ${e.code}: ${e.info}")
+      case e                             => log.error("mediawiki error", e)
+    }
+    answer
+  }
+
+  /** Sends a write of mediawiki4s and gives what `read` makes of its result, or the error of the
+    * wiki as an [[MwException]]. Nothing here repeats it. The caller asks [[DryRun]] first.
+    *
+    * @param shown
+    *   the parameters that the exception names
+    */
+  private[scalawiki] def write[R, T](call: ApiCall[R], shown: Map[String, String])(
+      read: R => T
+  ): Future[T] =
+    logFailure(wiki.call(call).transform(read, WikiErrors.toMwException(_, shown)))
 
   def pagesByTitle(titles: Set[String]): PageQuery =
     PageQuery.byTitles(titles, this)

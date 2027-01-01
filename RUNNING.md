@@ -214,7 +214,8 @@ was killed just didn't publish). On completion it prints a `Publish summary`:
 * `OK (N wiki writes)` — every report step ran and every edit landed.
 * `INCOMPLETE` — lists the report steps that threw and the wiki writes that
   errored, and the process exits with a non-zero status. One failing report no
-  longer aborts the rest.
+  longer aborts the rest. An upload that the wiki answers with a warning (a file
+  of that name exists, say) is not published and counts as errored.
 
 Wiki writes are throttled (default 4 concurrent) so a report that fans out many
 edits no longer overruns the 2-connection pool and silently drops the surplus.
