@@ -1,5 +1,6 @@
 package org.scalawiki.util
 
+import org.scalawiki.dto.MwException
 import org.slf4j.Logger
 
 import java.util.concurrent.atomic.AtomicLong
@@ -23,7 +24,7 @@ import scala.util.control.NonFatal
   *     thread of a bot keeps the process alive.
   *
   * Once [[enable]] has been called, [[submit]] runs each write through a small
-  * concurrency gate, logs any failure together with its throwable, and
+  * concurrency gate, logs any failure, and
   * [[awaitQuiescence]] blocks until the queue has drained. Disabled by default,
   * so for library and test users a write starts at once and is not tracked.
   */
@@ -166,16 +167,27 @@ object WriteWatcher {
           )
         case Failure(e) =>
           failures.put(id, (desc, e))
-          logger match {
-            case Some(l) => l.error(s"wiki write failed: $desc", e)
-            case None =>
-              Console.err.println(s"[WriteWatcher] wiki write failed: $desc")
-              e.printStackTrace()
-          }
+          logFailure(desc, e)
         case _ =>
       }
       promise.complete(result)
       drain()
+    }
+  }
+
+  /** One line for what the wiki refuses now and then ([[MwException.expected]]), and the stack
+    * trace too for any other failure.
+    */
+  private def logFailure(desc: String, failure: Throwable): Unit = {
+    val (line, trace) = failure match {
+      case e: MwException if e.expected => (s"wiki write failed: $desc: ${e.line}", None)
+      case e                            => (s"wiki write failed: $desc", Some(e))
+    }
+    logger match {
+      case Some(l) => trace.fold(l.error(line))(l.error(line, _))
+      case None =>
+        Console.err.println(s"[WriteWatcher] $line")
+        trace.foreach(_.printStackTrace())
     }
   }
 

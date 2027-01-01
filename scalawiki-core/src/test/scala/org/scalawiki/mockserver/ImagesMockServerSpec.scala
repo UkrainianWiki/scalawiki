@@ -44,6 +44,7 @@ class ImagesMockServerSpec extends BaseMockServerSpec {
         "action" -> "query",
         "titles" -> "Commons:Wiki_Loves_Earth_2019/Winners",
         "prop" -> "info|revisions",
+        "rvslots" -> "main",
         "rvprop" -> "ids|content|user|comment",
         "generator" -> "images",
         "gimlimit" -> "50"

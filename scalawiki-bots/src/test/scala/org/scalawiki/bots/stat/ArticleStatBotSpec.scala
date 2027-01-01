@@ -55,6 +55,7 @@ class ArticleStatBotSpec extends Specification with MockBotSpec {
       val revsRequest = Map(
         "format" -> "json",
         "pageids" -> "123",
+        "rvslots" -> "main",
         "rvprop" -> "content|ids|size|user|userid|timestamp",
         "prop" -> "info|revisions",
         "rvlimit" -> "max",

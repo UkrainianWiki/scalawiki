@@ -18,6 +18,7 @@ class LongRevisionsMockServerSpec extends BaseMockServerSpec with QueryLibrary {
         "action" -> "query",
         "pageids" -> "3126080",
         "prop" -> "info|revisions",
+        "rvslots" -> "main",
         "rvprop" -> "content|ids|size|user|userid|timestamp",
         "rvlimit" -> "max"
       )

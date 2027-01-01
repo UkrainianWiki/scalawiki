@@ -17,6 +17,7 @@ class ImagesEmbeddedInMockServerSpec
         "action" -> "query",
         "geititle" -> "Template:UkrainianNaturalHeritageSite",
         "prop" -> "info|revisions|imageinfo",
+        "rvslots" -> "main",
         "rvprop" -> "ids|content|timestamp|user|userid",
         "iiprop" -> "timestamp|user|size",
         "generator" -> "embeddedin",
