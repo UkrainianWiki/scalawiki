@@ -22,10 +22,11 @@ case class Message(subject: String, body: String)
 
 /** Send messages to users either via talk page or email
   *
-  * As a program it is called with the name of its settings, a file or a resource:
-  * `MessageBot {settings}`. There is no default, because it writes to real people: `flashmob.conf`,
-  * which is shipped, is for the participants of the Ukrainian Wikipedia's flashmob of 2016. A
-  * system property (`-Dusers.list=…`) goes before the same setting there. The login is that of
+  * As a program it is called with the name of its settings, `MessageBot {settings}`: a file, or a
+  * shipped resource as `resource:{name}`. There is no default and a file that is not there is not
+  * looked for elsewhere, because the bot writes to real people: the one shipped resource,
+  * `resource:flashmob.conf`, is for the participants of the Ukrainian Wikipedia's flashmob of 2016.
+  * A system property (`-Dusers.list=…`) goes before the same setting there. The login is that of
   * [[org.scalawiki.LoginInfo.fromEnv]]. In the working directory it needs `emails.txt`, the names
   * of those who already have the mail, one a line.
   *
@@ -156,6 +157,9 @@ object MessageBot {
   /** The exit status of a wrong call. */
   private val WrongCall = 2
 
+  /** What the name of settings starts with when they are a resource and not a file. */
+  private val ResourcePrefix = "resource:"
+
   /** @param args
     *   the name of the settings, see [[MessageBot]]
     */
@@ -174,17 +178,19 @@ object MessageBot {
       case Seq(name) =>
         settings(name) match {
           case Some(conf) => Await.result(new MessageBot(conf).run(), Duration.Inf)
-          case None       => wrongCall(s"There is no file and no resource $name.")
+          case None       => wrongCall(s"There are no settings $name.")
         }
       case _ => wrongCall("It needs the name of its settings.")
     }
 
-  /** The settings in the file of this name, or else in the resource, under the system properties.
+  /** The settings in the file of this name, or in the resource of a name that starts with
+    * `resource:`, under the system properties.
     */
   private[scalawiki] def settings(name: String): Option[Config] = {
-    val file = new File(name)
     val found =
-      if (file.isFile) ConfigFactory.parseFile(file) else ConfigFactory.parseResources(name)
+      if (name.startsWith(ResourcePrefix))
+        ConfigFactory.parseResources(name.stripPrefix(ResourcePrefix))
+      else ConfigFactory.parseFile(new File(name))
     if (found.isEmpty) None else Some(ConfigFactory.load(found))
   }
 
@@ -192,8 +198,8 @@ object MessageBot {
     Console.err.println(
       s"""$why
          |Usage: MessageBot {settings}
-         |{settings} is a .conf file, or a resource such as flashmob.conf. The bot writes to
-         |everybody on the list that the settings name.""".stripMargin
+         |{settings} is a .conf file, or resource:{name} for settings that the program brings
+         |along. The bot writes to everybody on the list that the settings name.""".stripMargin
     )
     WrongCall
   }
