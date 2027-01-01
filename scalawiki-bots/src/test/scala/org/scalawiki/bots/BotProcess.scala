@@ -26,6 +26,8 @@ object BotProcess {
     *
     * @param dir
     *   the working directory
+    * @param args
+    *   the arguments of the bot's `main`
     * @param settings
     *   system properties, which go before what a bot's `.conf` says
     */
@@ -33,6 +35,7 @@ object BotProcess {
       wiki: WikiContainer,
       account: Account,
       dir: Path,
+      args: Seq[String],
       settings: Map[String, String]
   ): Ended = {
     val output = Files.createTempFile("bot-process", ".log")
@@ -47,7 +50,7 @@ object BotProcess {
     )
     val command = Seq(java, "-cp", sys.props("java.class.path")) ++
       properties.map { case (name, value) => s"-D$name=$value" } ++
-      Seq("org.scalawiki.bots.BotProcess", wiki.port.toString)
+      Seq("org.scalawiki.bots.BotProcess", wiki.port.toString) ++ args
 
     val builder = new ProcessBuilder(command.asJava)
       .directory(dir.toFile)
@@ -84,10 +87,10 @@ object BotProcess {
     * own `main`. Without it that bot would look for `https://localhost`, where there is nothing.
     *
     * @param args
-    *   the port of the container
+    *   the port of the container, and then the bot's own
     */
   def main(args: Array[String]): Unit = {
     MwBot.fromSite(WikiContainer.localSite(args.head.toInt))
-    MessageBot.main(Array.empty)
+    MessageBot.main(args.tail)
   }
 }

@@ -1,6 +1,9 @@
 package org.scalawiki.bots
 
+import java.io.File
 import java.time.{ZoneOffset, ZonedDateTime}
+
+import java.util.regex.Matcher
 
 import com.typesafe.config.{Config, ConfigFactory}
 import org.scalawiki.dto.{Namespace, Page, User}
@@ -18,6 +21,13 @@ import scala.util.Try
 case class Message(subject: String, body: String)
 
 /** Send messages to users either via talk page or email
+  *
+  * As a program it is called with the name of its settings, a file or a resource:
+  * `MessageBot {settings}`. There is no default, because it writes to real people: `flashmob.conf`,
+  * which is shipped, is for the participants of the Ukrainian Wikipedia's flashmob of 2016. A
+  * system property (`-Dusers.list=…`) goes before the same setting there. The login is that of
+  * [[org.scalawiki.LoginInfo.fromEnv]]. In the working directory it needs `emails.txt`, the names
+  * of those who already have the mail, one a line.
   *
   * @param conf
   *   configuration
@@ -118,10 +128,18 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
       .traverse(withoutEmail.map(_.name.get))(message(_, msg.subject, msg.body))
       .map(Settled.report)
 
+  /** The text of the mail to this user, whose name goes where `%s` first stands in the settings.
+    * Any other `%`, in an address or a signature, stays as it is.
+    */
+  def mailBody(username: String): String = fill(mail, username)
+
+  private def fill(mail: Message, username: String): String =
+    mail.body.replaceFirst("%s", Matcher.quoteReplacement(username))
+
   /** Sends the mails one after another; a refused one is printed and does not stop the rest. */
   def mailUsers(toMail: Set[String], mail: Message): Int = {
     val results = toMail.toSeq.map { username =>
-      val result = Try(email(username, mail.subject, mail.body.format(username)))
+      val result = Try(email(username, mail.subject, fill(mail, username)))
       result.foreach(answer => println(s" $username: $answer"))
       username -> result
     }
@@ -135,10 +153,48 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
 
 object MessageBot {
 
-  def main(args: Array[String]): Unit = {
-    val conf = ConfigFactory.load("flashmob.conf")
+  /** The exit status of a wrong call. */
+  private val WrongCall = 2
 
-    val status = Await.result(new MessageBot(conf).run(), Duration.Inf)
+  /** @param args
+    *   the name of the settings, see [[MessageBot]]
+    */
+  def main(args: Array[String]): Unit = {
+    val status = start(args.toSeq)
     if (status != 0) System.exit(status)
+  }
+
+  /** Runs the bot with the settings named by the only argument. Without them no bot is made.
+    *
+    * @return
+    *   the exit status
+    */
+  private[scalawiki] def start(args: Seq[String]): Int =
+    args match {
+      case Seq(name) =>
+        settings(name) match {
+          case Some(conf) => Await.result(new MessageBot(conf).run(), Duration.Inf)
+          case None       => wrongCall(s"There is no file and no resource $name.")
+        }
+      case _ => wrongCall("It needs the name of its settings.")
+    }
+
+  /** The settings in the file of this name, or else in the resource, under the system properties.
+    */
+  private[scalawiki] def settings(name: String): Option[Config] = {
+    val file = new File(name)
+    val found =
+      if (file.isFile) ConfigFactory.parseFile(file) else ConfigFactory.parseResources(name)
+    if (found.isEmpty) None else Some(ConfigFactory.load(found))
+  }
+
+  private def wrongCall(why: String): Int = {
+    Console.err.println(
+      s"""$why
+         |Usage: MessageBot {settings}
+         |{settings} is a .conf file, or a resource such as flashmob.conf. The bot writes to
+         |everybody on the list that the settings name.""".stripMargin
+    )
+    WrongCall
   }
 }

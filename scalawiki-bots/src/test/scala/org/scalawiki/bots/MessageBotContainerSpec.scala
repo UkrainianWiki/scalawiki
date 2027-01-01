@@ -1,9 +1,11 @@
 package org.scalawiki.bots
 
+import com.typesafe.config.{ConfigFactory, ConfigRenderOptions}
 import org.scalawiki.container.{ContainerSpec, WikiContainer}
 import play.api.libs.json.JsObject
 
 import java.nio.file.Files
+import scala.jdk.CollectionConverters._
 
 /** [[MessageBot]] as a program: its own `main`, in a JVM of its own. */
 class MessageBotContainerSpec extends ContainerSpec {
@@ -24,7 +26,8 @@ class MessageBotContainerSpec extends ContainerSpec {
     links.map(link => (link \ "title").as[String]).toSet must be_==(pages.toSet).eventually
 
     val settings = Map(
-      "host" -> WikiContainer.Host,
+      // the system property goes before it
+      "host" -> "wiki.example.org",
       "users.list" -> list,
       "users.start" -> "2020-01-01",
       "talk-page.subject" -> "Сувеніри",
@@ -34,7 +37,15 @@ class MessageBotContainerSpec extends ContainerSpec {
     )
     withTempDir("message-bot") { dir =>
       Files.writeString(dir.resolve("emails.txt"), mailedBefore)
-      BotProcess.run(wiki, wiki.botAccount, dir, settings)
+      val conf = ConfigFactory.parseMap(settings.asJava).root.render(ConfigRenderOptions.concise)
+      Files.writeString(dir.resolve("message-bot.conf"), conf)
+      BotProcess.run(
+        wiki,
+        wiki.botAccount,
+        dir,
+        args = Seq("message-bot.conf"),
+        settings = Map("host" -> WikiContainer.Host)
+      )
     }
   }
 
