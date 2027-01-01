@@ -168,8 +168,6 @@ class PageQueryImplDsl(
     val baseParams = action.pairs.toMap ++
       Map(
         "action" -> "edit",
-        "format" -> "json",
-        "utf8" -> "",
         "bot" -> "x",
         "assert" -> "bot"
       ) ++ section
@@ -260,7 +258,6 @@ class PageQueryImplDsl(
       "action" -> "upload",
       "filename" -> page,
       "token" -> token,
-      "format" -> "json",
       "comment" -> "update",
       "filesize" -> fileContents.size.toString,
       "assert" -> "user",

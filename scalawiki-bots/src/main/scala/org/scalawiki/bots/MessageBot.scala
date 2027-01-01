@@ -7,10 +7,13 @@ import org.scalawiki.dto.{Namespace, Page, User}
 import org.scalawiki.query.QueryLibrary
 import org.scalawiki.time.TimeRange
 import org.scalawiki.util.ConfigReads.optLocalDate
+import org.scalawiki.util.Settled
 import org.scalawiki.{ActionLibrary, MwBot}
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
+import scala.util.Try
 
 case class Message(subject: String, body: String)
 
@@ -52,10 +55,9 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
 
   implicit lazy val bot: MwBot = MwBot.fromHost(host)
 
-  def run() = {
-    for (users <- fetchUsers(userListPage))
-      processUsers(users, conf)
-  }
+  /** Completes when every message is saved and every mail is sent. */
+  def run(): Future[Unit] =
+    fetchUsers(userListPage).flatMap(users => processUsers(users, conf))
 
   def fetchUsers(userListPage: String): Future[Iterable[User]] = {
     for {
@@ -64,12 +66,12 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
     } yield pagesToUsers(userInfos).collect { case u: User => u }
   }
 
-  def processUsers(users: Iterable[User], conf: Config) = {
+  def processUsers(users: Iterable[User], conf: Config): Future[Unit] = {
 
     val pages = users.map(u => userCreatedPages(u.name.get, range))
     val folded =
       Future.fold(pages)(Seq.empty[(String, Set[String])])(_ :+ _).map(_.toMap)
-    for (createdPagesByUser <- folded) {
+    folded.flatMap { createdPagesByUser =>
 
       val withContribution =
         users.filter(u => createdPagesByUser(u.name.get).nonEmpty)
@@ -81,10 +83,16 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
       val mailedBefore = FileUtils.read("emails.txt")
       val userNames = withEmail.flatMap(_.name).toSet -- mailedBefore.toSet
 
-      messageUsers(withoutEmail, talkPageMessage)
-
-      mailUsers(userNames, mail)
+      notifyUsers(withoutEmail, userNames)
     }
+  }
+
+  /** Completes when every message is saved and every mail is sent, or has failed. */
+  def notifyUsers(toMessage: Iterable[User], toMail: Set[String]): Future[Unit] = {
+    val messages = messageUsers(toMessage, talkPageMessage)
+
+    mailUsers(toMail, mail)
+    messages
   }
 
   def logUsers(
@@ -97,16 +105,19 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
     println("WithoutEmail: " + withoutEmail.size)
   }
 
-  def messageUsers(withoutEmail: Iterable[User], msg: Message): Unit = {
-    withoutEmail.foreach { u =>
-      val username = u.name.get
-      message(username, msg.subject, msg.body)
-    }
-  }
+  def messageUsers(withoutEmail: Iterable[User], msg: Message): Future[Unit] =
+    Settled
+      .traverse(withoutEmail.map(_.name.get))(message(_, msg.subject, msg.body))
+      .map { results =>
+        Settled.report(results)
+        ()
+      }
 
+  /** Sends the mails one after another; a refused one is printed and does not stop the rest. */
   def mailUsers(toMail: Set[String], mail: Message): Unit = {
     toMail.foreach { username =>
-      val result = email(username, mail.subject, mail.body.format(username))
+      val result = Try(email(username, mail.subject, mail.body.format(username)))
+        .fold(identity, identity)
       println(s" $username: $result")
     }
   }
@@ -121,6 +132,6 @@ object MessageBot {
   def main(args: Array[String]): Unit = {
     val conf = ConfigFactory.load("flashmob.conf")
 
-    new MessageBot(conf).run()
+    Await.result(new MessageBot(conf).run(), Duration.Inf)
   }
 }

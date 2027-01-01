@@ -8,7 +8,8 @@ import org.scalawiki.query.QueryLibrary
 import org.scalawiki.time.TimeRange
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 class GlobalContrib extends QueryLibrary {
 
@@ -59,14 +60,12 @@ object GlobalContrib {
   def main(args: Array[String]): Unit = {
     require(args.length == 1, "usage: GlobalContrib <user name>")
 
-    new GlobalContrib()
+    val size = new GlobalContrib()
       .checkContribs(
         args(0),
         ZonedDateTime.of(2016, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
       )
-      .map { size =>
-        println(size)
-      }
+    println(Await.result(size, Duration.Inf))
   }
 
   def countNewComers(authors: Set[String], date: ZonedDateTime): Unit = {

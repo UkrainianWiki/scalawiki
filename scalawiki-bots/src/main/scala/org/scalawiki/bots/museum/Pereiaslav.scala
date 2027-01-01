@@ -14,7 +14,8 @@ import org.scalawiki.wlx.dto.Monument
 import org.scalawiki.wlx.dto.lists.ListConfig.WlmUa
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 class Pereiaslav(conf: Config, fs: FileSystem = FileSystems.getDefault) {
 
@@ -226,6 +227,6 @@ object Pereiaslav {
 
     val conf = ConfigFactory.load("pereiaslav.conf")
     val pereiaslav = new Pereiaslav(conf)
-    pereiaslav.run()
+    Await.result(pereiaslav.run(), Duration.Inf)
   }
 }

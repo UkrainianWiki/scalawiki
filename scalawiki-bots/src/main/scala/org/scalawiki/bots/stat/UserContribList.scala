@@ -8,7 +8,8 @@ import org.scalawiki.time.TimeRange
 import org.scalawiki.{MwBot, WithBot}
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 object UserContribList extends WithBot with QueryLibrary {
 
@@ -22,10 +23,8 @@ object UserContribList extends WithBot with QueryLibrary {
     val recentEditsFrom =
       ZonedDateTime.of(2016, 10, 15, 0, 0, 0, 0, ZoneOffset.UTC)
 
-    for (
-      votedUsers <- VoteList.votedUsers;
-      allUsers <- getUsers(activeUsersQuery)
-    ) {
+    val printed = VoteList.votedUsers.zip(getUsers(activeUsersQuery)).flatMap {
+      case (votedUsers, allUsers) =>
 
       val users = allUsers.filter { u =>
         u.editCount.exists(_ > minEdits) && u.blocked.forall(_ == false)
@@ -57,8 +56,8 @@ object UserContribList extends WithBot with QueryLibrary {
         .map { users =>
           users.filterNot(votedUsers.contains).foreach(println)
         }
-        .failed
-        .map(println)
+        .recover { case e => println(e) }
     }
+    Await.result(printed, Duration.Inf)
   }
 }

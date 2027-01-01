@@ -8,8 +8,8 @@ import java.util.concurrent.atomic.AtomicLong
   *
   * Once [[enable]]d, page edits are not sent: the text that would have been
   * published is saved to `<dir>/<host>/<title>.wiki` instead (a later edit of
-  * the same page overwrites the file, as on the wiki), and file uploads are
-  * skipped and only logged. Reads are unaffected, so a run still fetches and
+  * the same page overwrites the file, as on the wiki), and file uploads and
+  * other writes are skipped and only logged. Reads are unaffected, so a run still fetches and
   * builds everything it normally would. Disabled by default.
   */
 object DryRun {
@@ -32,7 +32,7 @@ object DryRun {
 
   def outputDir: Option[Path] = dir
 
-  /** Wiki writes (edits + uploads) not published since [[enable]]. */
+  /** Wiki writes (edits, uploads and others) not published since [[enable]]. */
   def skippedCount: Long = skipped.get()
 
   /** Save the text of an unpublished edit; returns the file written. */
@@ -46,6 +46,9 @@ object DryRun {
   }
 
   def skipUpload(): Unit = skipped.incrementAndGet()
+
+  /** Count a write (an email, say) that is neither an edit nor an upload. */
+  def skipWrite(): Unit = skipped.incrementAndGet()
 
   /** A page title as a single file name: subpage slashes, the namespace colon
     * and other characters Windows rejects become `_`. */

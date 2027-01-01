@@ -25,7 +25,9 @@ page=$(sed -n 's/^page=//p' "$SW_JAR")
 printf '%s\n' "$@" > args.txt
 printf '%s\n' "$JAVA_OPTS" > java-opts.txt
 printf '%s\n' "${JAVA_HOME:-none}" > java-home.txt
-if [[ -n "${SCALAWIKI_LOGIN:-}${SCALAWIKI_PASSWORD:-}" ]]; then touch credentials-seen; fi
+seen="${SCALAWIKI_LOGIN:-}${SCALAWIKI_PASSWORD:-}"
+seen+="${MEDIAWIKI4S_BOT_USER:-}${MEDIAWIKI4S_BOT_PASSWORD:-}"
+if [[ -n "$seen" ]]; then touch credentials-seen; fi
 mkdir -p logs dry-run/uk.wikipedia.org
 {
   echo "2026-12-18 03:00:01.000 INFO  [pool-1-thread-1] org.scalawiki.MwBotImpl - commons.wikimedia.org GET url: https://commons.wikimedia.org/w/api.php?action=query&n=1"
@@ -72,8 +74,9 @@ class CompareRunsTest(unittest.TestCase):
         if override:
             env["COMPARE_RUN_STATS_OVERRIDE"] = self.fake
         # must never reach a run (the script unsets them); not a real credential
-        env["SCALAWIKI_LOGIN"] = "unused"
-        env["SCALAWIKI_PASSWORD"] = "unused"
+        for name in ("SCALAWIKI_LOGIN", "SCALAWIKI_PASSWORD",
+                     "MEDIAWIKI4S_BOT_USER", "MEDIAWIKI4S_BOT_PASSWORD"):
+            env[name] = "unused"
         args = [
             SCRIPT, "--old", old_jar, "--new", new_jar, "--cache", self.cache,
             "--out", self.out, "--scenarios", "cached", *extra,

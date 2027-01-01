@@ -5,7 +5,8 @@ import org.scalawiki.http.HttpClient
 
 import scala.jdk.CollectionConverters._
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 object VoteList {
 
@@ -20,9 +21,8 @@ object VoteList {
 
   def main(args: Array[String]): Unit = {
 
-    for (names <- votedUsers) {
-      println(names.flatten.distinct.mkString(",\n"))
-    }
+    val names = Await.result(votedUsers, Duration.Inf)
+    println(names.flatten.distinct.mkString(",\n"))
   }
 
   def votedUsers: Future[Seq[String]] = {

@@ -49,8 +49,9 @@
 # Exit status: 0 within budget, 1 if a run failed, 2 if over budget (the worst scenario's);
 # 2 also for a bad --old-java, --new-java or --old-run-stats, before any run.
 #
-# The runs are anonymous: SCALAWIKI_LOGIN and SCALAWIKI_PASSWORD are unset, so with
-# --dry-run nothing is published and no account is used.
+# The runs are anonymous: SCALAWIKI_LOGIN, SCALAWIKI_PASSWORD, MEDIAWIKI4S_BOT_USER and
+# MEDIAWIKI4S_BOT_PASSWORD are unset, so with --dry-run nothing is published and no account
+# is used.
 #
 # TEST ONLY: COMPARE_RUN_STATS_OVERRIDE={script} copies that script into each run folder
 # in place of run-stats.sh (and of --old-run-stats' file), so test_compare_runs.py can run
@@ -59,7 +60,7 @@
 #
 set -euo pipefail
 
-unset SCALAWIKI_LOGIN SCALAWIKI_PASSWORD
+unset SCALAWIKI_LOGIN SCALAWIKI_PASSWORD MEDIAWIKI4S_BOT_USER MEDIAWIKI4S_BOT_PASSWORD
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
@@ -238,7 +239,8 @@ run_one() {
   (
     cd "$run"
     # env takes its -u options before the first assignment
-    exec env -u SCALAWIKI_LOGIN -u SCALAWIKI_PASSWORD "${java_env[@]}" TZ=Europe/Kyiv \
+    exec env -u SCALAWIKI_LOGIN -u SCALAWIKI_PASSWORD \
+      -u MEDIAWIKI4S_BOT_USER -u MEDIAWIKI4S_BOT_PASSWORD "${java_env[@]}" TZ=Europe/Kyiv \
       SW_JAR="$jar" JAVA_OPTS="$java_opts" \
       /usr/bin/time -v -o "$run/time.txt" "${cmd[@]}"
   ) > "$run/logs/run-output.txt" 2>&1 || status=$?

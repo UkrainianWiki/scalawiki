@@ -325,13 +325,7 @@ object Statistics {
         println(s"Statistics run failed: $e")
         e.printStackTrace()
         exitCode = 1
-    } finally {
-      MemoryStats.report()
-      // Stop the Pekko ActorSystem so its non-daemon threads no longer keep the
-      // JVM alive; without this the process hangs after all reports are done.
-      try Await.result(MwBot.system.terminate(), 30.seconds)
-      catch { case NonFatal(_) => }
-    }
+    } finally MemoryStats.report()
 
     System.exit(exitCode)
   }

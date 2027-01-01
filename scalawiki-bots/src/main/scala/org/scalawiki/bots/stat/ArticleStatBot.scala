@@ -7,7 +7,8 @@ import org.scalawiki.dto.{Page, Site}
 import org.scalawiki.query.QueryLibrary
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 class ArticleStatBot(implicit val bot: MwBot = MwBot.fromHost(MwBot.ukWiki))
     extends QueryLibrary {
@@ -91,12 +92,13 @@ object ArticleStatBot {
     val (contests, weeks) = Events.events()
 
     val sweden = weeks.find(_.newTemplate.startsWith("2019Sweden-week")).toSeq
-    Future
+    val written = Future
       .sequence(sweden.map(contestStat))
       .map(_.map(_.asWiki).mkString("\n"))
       .map { wikitext =>
         FileUtils.write("articles.wiki", wikitext)
       }
+    Await.result(written, Duration.Inf)
   }
 
   def eventSummary(stats: Seq[Long]): Unit = {

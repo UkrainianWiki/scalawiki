@@ -1,7 +1,7 @@
 package org.scalawiki.edit
 
 import org.scalawiki.MwBot
-import org.scalawiki.util.{HttpStub, MockBotSpec, TestUtils}
+import org.scalawiki.util.{HttpStub, MockBotSpec}
 import org.specs2.mutable.Specification
 
 import java.time.{ZoneOffset, ZonedDateTime}
@@ -104,10 +104,6 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
     }
 
     "drive a real revisions + edit round trip for every page (mock bot)" in {
-      val siteInfo =
-        TestUtils.resourceAsString("/org/scalawiki/ukwiki_siteinfo.json")
-      val token =
-        """{"batchcomplete":"","query":{"tokens":{"csrftoken":"cafebabe+\\"}}}"""
       def ok(title: String) =
         s"""{"edit":{"result":"Success","pageid":1,"title":"$title","contentmodel":"wikitext"}}"""
 
@@ -144,8 +140,7 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
 
       val mockBot = getBot(
         revisionsStub("P1", 11, "a"),
-        HttpStub(Map("action" -> "query", "meta" -> "siteinfo"), siteInfo),
-        HttpStub(Map("action" -> "query", "meta" -> "tokens"), token),
+        HttpStub.token("cafebabe+\\"),
         editStub("P1", "a [rated]", 11),
         revisionsStub("P2", 22, "b"),
         editStub("P2", "b [rated]", 22),
@@ -165,10 +160,6 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
     }
 
     "re-read and re-apply the edit when MediaWiki reports an edit conflict" in {
-      val siteInfo =
-        TestUtils.resourceAsString("/org/scalawiki/ukwiki_siteinfo.json")
-      val token =
-        """{"batchcomplete":"","query":{"tokens":{"csrftoken":"t"}}}"""
 
       def revisionsStub(revId: Long, text: String) =
         HttpStub(
@@ -206,8 +197,7 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
 
       val mockBot = getBot(
         revisionsStub(1, "a"),
-        HttpStub(Map("action" -> "query", "meta" -> "siteinfo"), siteInfo),
-        HttpStub(Map("action" -> "query", "meta" -> "tokens"), token),
+        HttpStub.token("t"),
         editStub(1, "a [rated]", conflict),
         // someone edited P1 in the meantime -> re-read gives a newer revision
         revisionsStub(2, "a and their change"),
