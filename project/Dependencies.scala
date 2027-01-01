@@ -13,7 +13,7 @@ object Dependencies {
   val LogbackClassicV = "1.5.15"
   // mediawiki4s is built from source at this commit of its GitHub repository (build.sbt): a full
   // hash, never a branch. README, "mediawiki4s", says how to move it.
-  val Mediawiki4sCommit = "8d8a4e4dfca72aa55adae98edbb275832e79ffcc"
+  val Mediawiki4sCommit = "79489e506a909273ef17dec591ba749066834f70"
   val MockitoScalaV = "2.2.5"
   val MockServerV = "5.15.0"
   val ReactiveStreamsV = "1.0.4"
