@@ -5,6 +5,8 @@ import org.scalawiki.wlx.query.MonumentQuery
 import org.scalawiki.MwBot
 
 import scala.collection.immutable.SortedSet
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 object SubsetCreator {
 
@@ -16,7 +18,7 @@ object SubsetCreator {
 
     val contest = Contest.WLMUkraine(2025)
     val query = MonumentQuery.create(contest)
-    query.byMonumentTemplate(contest.listTemplate.get).map { monuments =>
+    val created = query.byMonumentTemplate(contest.listTemplate.get).flatMap { monuments =>
       createSubset(
         monuments,
         contest,
@@ -28,14 +30,16 @@ object SubsetCreator {
         }
       )
     }
+    Await.result(created, Duration.Inf)
   }
 
+  /** Completes when every page of the subset is saved. */
   def createSubset(
       monuments: Iterable[Monument],
       contest: Contest,
       specialNomination: String,
       monumentFilter: Monument => Boolean
-  ): Unit = {
+  ): Future[Iterable[Any]] = {
     val ukWiki = MwBot.fromHost("uk.wikipedia.org")
 
     val subset = monuments.filter(monumentFilter)
@@ -113,8 +117,8 @@ object SubsetCreator {
       contest: Contest,
       byRegion: Map[String, Iterable[Monument]],
       regionIds: SortedSet[String]
-  ): Unit = {
-    for (regionId <- regionIds) {
+  ): Future[Iterable[Any]] =
+    Future.sequence(regionIds.toSeq.map { regionId =>
 
       val regionTitle = contest.country.regionName(regionId)
       val regionLink = "Вікіпедія:Вікі любить пам'ятки/Пам'ятки дерев'яної архітектури України/" + regionTitle
@@ -149,7 +153,5 @@ object SubsetCreator {
       ukWiki
         .page(s"$regionLink")
         .edit(s, Some(s"$regionTitle - $specialNomination"))
-
-    }
-  }
+    })
 }

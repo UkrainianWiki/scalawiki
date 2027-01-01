@@ -10,7 +10,8 @@ import org.scalawiki.util.ConfigReads.optLocalDate
 import org.scalawiki.{ActionLibrary, MwBot}
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 case class Message(subject: String, body: String)
 
@@ -52,10 +53,9 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
 
   implicit lazy val bot: MwBot = MwBot.fromHost(host)
 
-  def run() = {
-    for (users <- fetchUsers(userListPage))
-      processUsers(users, conf)
-  }
+  /** Completes when every message is saved and every mail is sent. */
+  def run(): Future[Unit] =
+    fetchUsers(userListPage).flatMap(users => processUsers(users, conf))
 
   def fetchUsers(userListPage: String): Future[Iterable[User]] = {
     for {
@@ -64,12 +64,12 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
     } yield pagesToUsers(userInfos).collect { case u: User => u }
   }
 
-  def processUsers(users: Iterable[User], conf: Config) = {
+  def processUsers(users: Iterable[User], conf: Config): Future[Unit] = {
 
     val pages = users.map(u => userCreatedPages(u.name.get, range))
     val folded =
       Future.fold(pages)(Seq.empty[(String, Set[String])])(_ :+ _).map(_.toMap)
-    for (createdPagesByUser <- folded) {
+    folded.flatMap { createdPagesByUser =>
 
       val withContribution =
         users.filter(u => createdPagesByUser(u.name.get).nonEmpty)
@@ -81,9 +81,10 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
       val mailedBefore = FileUtils.read("emails.txt")
       val userNames = withEmail.flatMap(_.name).toSet -- mailedBefore.toSet
 
-      messageUsers(withoutEmail, talkPageMessage)
+      val messages = messageUsers(withoutEmail, talkPageMessage)
 
       mailUsers(userNames, mail)
+      messages
     }
   }
 
@@ -97,12 +98,15 @@ class MessageBot(val conf: Config) extends ActionLibrary with QueryLibrary {
     println("WithoutEmail: " + withoutEmail.size)
   }
 
-  def messageUsers(withoutEmail: Iterable[User], msg: Message): Unit = {
-    withoutEmail.foreach { u =>
-      val username = u.name.get
-      message(username, msg.subject, msg.body)
-    }
-  }
+  def messageUsers(withoutEmail: Iterable[User], msg: Message): Future[Unit] =
+    Future
+      .traverse(withoutEmail) { u =>
+        val username = u.name.get
+        message(username, msg.subject, msg.body).recover { case e =>
+          println(s" $username: $e")
+        }
+      }
+      .map(_ => ())
 
   def mailUsers(toMail: Set[String], mail: Message): Unit = {
     toMail.foreach { username =>
@@ -121,6 +125,6 @@ object MessageBot {
   def main(args: Array[String]): Unit = {
     val conf = ConfigFactory.load("flashmob.conf")
 
-    new MessageBot(conf).run()
+    Await.result(new MessageBot(conf).run(), Duration.Inf)
   }
 }

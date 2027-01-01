@@ -14,7 +14,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.jdk.CollectionConverters._
 import scala.collection.SortedSet
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 object CatScan {
 
@@ -54,12 +55,11 @@ object CatScan {
 
     val countFuture = getCountCached(bot, title)
 
-    countFuture.map { count =>
-      bot.log.info("Final count:" + count)
+    val count = Await.result(countFuture, Duration.Inf)
+    bot.log.info("Final count:" + count)
 
       //    SortedSet(total.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
 //        SortedSet(noUkWiki.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
-    }
   }
 
   def getCountCached(bot: MwBot, title: String): Future[Set[String]] = {

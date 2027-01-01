@@ -15,7 +15,8 @@ import org.scalawiki.wlx.query.MonumentQuery
 import org.scalawiki.wlx.stat.reports.Output
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 case class Koatuu2Katotth(
     koatuu: Option[String],
@@ -49,7 +50,7 @@ object KatotthMonumentListCreator {
 
     val (mapped, unmapped) = sequence.partition(_.katotth.nonEmpty)
     val grouped = groupByAdm(mapped)
-    reportUnmapped(
+    val reported = reportUnmapped(
       monumentDB,
       unmapped
         .filter(_.koatuu.nonEmpty)
@@ -61,7 +62,7 @@ object KatotthMonumentListCreator {
     val village1Regions = Set("51100390000087217", "59080130000022249")
     val village2Regions = Set("12080110000055958", "59080150000013842")
 
-    Future.sequence(grouped.map { case (adm, k2k) =>
+    val created = Future.sequence(grouped.map { case (adm, k2k) =>
       if (
         !Set("Автономна Республіка Крим", "Київ", "Севастополь")
           .contains(adm.namesList.tail.head)
@@ -137,6 +138,7 @@ object KatotthMonumentListCreator {
         Future.sequence(subPageFutures)
       } else Future.sequence(Seq(Future.successful(())))
     })
+    Await.result(reported.zip(created), Duration.Inf)
   }
 
   def groupByAdm(

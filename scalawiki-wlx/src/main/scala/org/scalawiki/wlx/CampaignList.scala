@@ -9,7 +9,8 @@ import org.scalawiki.wlx.dto.{Contest, ContestType, HasImagesCategory}
 import org.scalawiki.{HasBot, MwBot, WithBot}
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 class CampaignList {
   self: HasBot =>
@@ -65,12 +66,9 @@ object CampaignList extends CampaignList with WithBot {
   }
 
   def main(args: Array[String]): Unit = {
-    for (yearContests <- yearsContests()) {
-      for (
-        campaignCats <- categoriesMembers(yearContests.map(_.imagesCategory))
-      ) {
-        titles(campaignCats).foreach(println)
-      }
+    val campaignCats = yearsContests().flatMap { yearContests =>
+      categoriesMembers(yearContests.map(_.imagesCategory))
     }
+    titles(Await.result(campaignCats, Duration.Inf)).foreach(println)
   }
 }

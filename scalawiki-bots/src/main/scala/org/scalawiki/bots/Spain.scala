@@ -17,7 +17,8 @@ import org.scalawiki.dto.cmd.query.{Generator, PageIdsParam, Query}
 import org.scalawiki.dto.{Namespace, Page}
 
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, Future}
 
 object Spain {
 
@@ -50,7 +51,7 @@ object Spain {
       )
     )
 
-    bot.run(action) map { pages =>
+    val printed = bot.run(action) map { pages =>
       val filteredPages = pages.filterNot { page =>
         val last = page.images.last
         last.date.exists { timestamp =>
@@ -62,6 +63,7 @@ object Spain {
       val size = filteredPages.size
       filteredPages.foreach(p => println(p.title))
     }
+    Await.result(printed, Duration.Inf)
 
     //    new DslQueryDbCache(new DslQuery(action, bot)).run() map {
     //      pages =>
