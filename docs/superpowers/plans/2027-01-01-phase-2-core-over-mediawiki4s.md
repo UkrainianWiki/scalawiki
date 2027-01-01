@@ -132,10 +132,10 @@
 
 **Files:**
 - Delete: `scalawiki-core/src/main/scala/org/scalawiki/cache/CachedBot.scala` and the specs in `src/test/scala/org/scalawiki/cache/`
-- Modify: wlx `stat/Statistics.scala` (`imageQueryWiki`), `stat/cache/ImageDbProvider.scala` (`getImageQuery`), `query/ImageQuery.scala` (comment); `build.sbt` (scallop from core to wlx, which uses it only through core); `scripts/server/wlx-daily.sh` (the `http-cache` line), `RUNNING.md`, `CLAUDE.md`
+- Modify: wlx `stat/Statistics.scala` (`imageQueryWiki`), `stat/cache/ImageDbProvider.scala` (`getImageQuery`), `query/ImageQuery.scala` (comment), test `WlmUaListsSpec.scala`; bots `stat/ArticleStatBot.scala`; `build.sbt` (scallop from core to wlx, which uses it only through core); `scripts/server/wlx-daily.sh` (the `http-cache` line), `RUNNING.md`, `CLAUDE.md`
 
 - [ ] **Step 1: Write the failing spec** in `StatisticsCsvCacheSpec`'s style: an `ImageDbProvider` without an `imageQuery` uses the shared Commons bot (`MwBot.fromSite(Site.commons)`) and creates no `http-cache/` in the working folder.
-- [ ] **Step 2: Implement:** both uses become `ImageQuery.create(using MwBot.fromSite(site))`.
+- [ ] **Step 2: Implement:** each `new CachedBot(site, …)` becomes `MwBot.fromSite(site)` (two in wlx, one in `ArticleStatBot`, one in `WlmUaListsSpec`); `git grep CachedBot -- '*.scala'` is then empty.
 - [ ] **Step 3: Check one run by hand:** an anonymous wlx dry run on a copy of the caches ends with status 0 and creates no `http-cache/`. The comparison of requests with the old jar is Task 8's.
 - [ ] **Step 4: Whole suite**; commit; pull request "core: no http-cache request cache".
 
@@ -167,7 +167,7 @@
   - `MwBot.create` with refused credentials throws `login of … failed`;
   - `token` is the wallet's csrf token, asked for once;
   - `pageText` asks `{base}/index.php?title={Title}&action=raw`, `getByteArray` returns the bytes; both send the User-Agent.
-- [ ] **Step 5: Run them** (FAIL), **implement, run them** (PASS). `LoginInfo.fromEnv` also reads `MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD` when its own two are unset; `scalawiki.anonymous` still wins. `invalidateToken` does nothing (the session repairs a `badtoken`). `DslQuery` loses its retry (the pipeline retries an answer that is not JSON) and no longer sends `utf8`, `format`.
+- [ ] **Step 5: Run them** (FAIL), **implement, run them** (PASS). `LoginInfo.fromEnv` also reads `MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD` when its own two are unset; `scalawiki.anonymous` still wins. `scripts/compare/compare-runs.sh` (lines 62 and 241) also unsets these two, and the credential test of `test_compare_runs.py` sets them too and requires that no run sees them. `invalidateToken` does nothing (the session repairs a `badtoken`). `DslQuery` loses its retry (the pipeline retries an answer that is not JSON) and no longer sends `utf8`, `format`.
 - [ ] **Step 6: MockServer specs** run through the real `java.net.http` backend, with the login as mediawiki4s does it (`meta=tokens&type=login`, `action=login`, the identity check); add one with a gzipped answer and one whose first answer is a 503 and second is good.
 - [ ] **Step 7: A slow answer.** sttp's default read timeout is 1 minute; Pekko's here was 5. A MockServer answer delayed by 70 s, run once by hand, must succeed. If it does not, mediawiki4s gets a configurable timeout by a pull request there, and the pin moves.
 - [ ] **Step 8: Live check by hand** (`-Dscalawiki.live=true`, anonymous): `WlmUaListsSpec` and `FormatVersionLiveSpec` pass.
