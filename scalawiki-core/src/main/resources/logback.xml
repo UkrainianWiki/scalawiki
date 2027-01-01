@@ -40,9 +40,12 @@
         </encoder>
     </appender>
 
-    <!-- Third-party chatter: keep out of the file unless it actually matters.
-         Pekko stays at INFO so the file still records the request/pool activity
-         the console logger used to show. -->
+    <!-- mediawiki4s logs to the JDK's System.Logger, which slf4j-jdk-platform-logging
+         sends here: warnings of the wikis' APIs at WARN, and at INFO each retry (the
+         reason and the wait) and each new login or token. INFO also under "verbose". -->
+    <logger name="ua.org.wikimedia.mediawiki4s" level="INFO"/>
+
+    <!-- Third-party chatter: keep out of the file unless it actually matters. -->
     <logger name="io.netty" level="WARN"/>
     <logger name="org.mockserver" level="WARN"/>
 

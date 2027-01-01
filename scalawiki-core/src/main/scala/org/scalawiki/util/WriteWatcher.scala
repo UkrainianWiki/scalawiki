@@ -1,5 +1,6 @@
 package org.scalawiki.util
 
+import org.scalawiki.dto.MwException
 import org.slf4j.Logger
 
 import java.util.concurrent.atomic.AtomicLong
@@ -16,26 +17,23 @@ import scala.util.control.NonFatal
   *
   * The WLX statistics engine fans out dozens of `bot.page(...).edit(...)` calls
   * whose `Future` results are simply discarded by their callers ("fire and
-  * forget"). Three things then go wrong silently:
-  *   - all the edits are launched at once; with only two connections to the host
-  *     and Pekko's default `max-open-requests = 32`, the surplus requests fail
-  *     immediately with `BufferOverflowException` and those reports never
-  *     publish;
+  * forget"). Without the watcher two things go wrong silently:
   *   - a failed edit is never observed, so nothing says a report didn't publish;
   *   - `main` has no idea when the writes are actually finished, so the process
-  *     either exits too early (killing the in-flight edits) or never exits.
+  *     exits too early, and the edits in flight and in the queue are lost: no
+  *     thread of a bot keeps the process alive.
   *
   * Once [[enable]] has been called, [[submit]] runs each write through a small
-  * concurrency gate, logs any failure together with its throwable, and
+  * concurrency gate, logs any failure, and
   * [[awaitQuiescence]] blocks until the queue has drained. Disabled by default,
-  * so library and test users keep the old unthrottled fire-and-forget behaviour.
+  * so for library and test users a write starts at once and is not tracked.
   */
 object WriteWatcher {
 
-  /** Max wiki writes in flight at once while enabled. Kept well under Pekko's
-    * `max-open-requests` (32) so read requests still get through, and above the
-    * 2-connection pool so it stays saturated. Override with
-    * `-Dscalawiki.write.maxConcurrent=N`. */
+  /** Max writes handed to the bots at once while enabled. The bot of a wiki sends
+    * its writes one after another, so more of them here are not sent faster; the
+    * next one is only ready when its turn comes, and wikis do not wait for each
+    * other. Override with `-Dscalawiki.write.maxConcurrent=N`. */
   private val maxConcurrent: Int =
     sys.props.get("scalawiki.write.maxConcurrent").flatMap(s => scala.util.Try(s.toInt).toOption).filter(_ > 0).getOrElse(4)
 
@@ -82,8 +80,7 @@ object WriteWatcher {
     *
     * When enabled the call is queued and only started once fewer than
     * [[maxConcurrent]] writes are in flight; the returned future still completes
-    * with `op`'s result (or failure). When disabled `op` runs immediately, so
-    * behaviour is unchanged for library/test callers.
+    * with `op`'s result (or failure). When disabled `op` runs immediately.
     *
     * `benign` classifies a failure the caller expects and handles itself (an
     * edit conflict that [[org.scalawiki.edit.PageUpdater]] resolves by re-reading
@@ -125,8 +122,7 @@ object WriteWatcher {
     * decrements `running` under `lock` and then calls `drain` again. So a write
     * enqueued concurrently with a `drain` that finds every slot busy is always
     * picked up by the next completing write — it can't be stranded in the queue
-    * while a slot sits free (the race in the previous lock-free version, which
-    * could hang the last write until `awaitQuiescence` timed out).
+    * while a slot sits free, where [[awaitQuiescence]] would wait for it in vain.
     *
     * Each write is started (`op()` invoked) outside the lock. */
   private def drain()(implicit ec: ExecutionContext): Unit = {
@@ -171,16 +167,27 @@ object WriteWatcher {
           )
         case Failure(e) =>
           failures.put(id, (desc, e))
-          logger match {
-            case Some(l) => l.error(s"wiki write failed: $desc", e)
-            case None =>
-              Console.err.println(s"[WriteWatcher] wiki write failed: $desc")
-              e.printStackTrace()
-          }
+          logFailure(desc, e)
         case _ =>
       }
       promise.complete(result)
       drain()
+    }
+  }
+
+  /** One line for what the wiki refuses now and then ([[MwException.expected]]), and the stack
+    * trace too for any other failure.
+    */
+  private def logFailure(desc: String, failure: Throwable): Unit = {
+    val (line, trace) = failure match {
+      case e: MwException if e.expected => (s"wiki write failed: $desc: ${e.line}", None)
+      case e                            => (s"wiki write failed: $desc", Some(e))
+    }
+    logger match {
+      case Some(l) => trace.fold(l.error(line))(l.error(line, _))
+      case None =>
+        Console.err.println(s"[WriteWatcher] $line")
+        trace.foreach(_.printStackTrace())
     }
   }
 

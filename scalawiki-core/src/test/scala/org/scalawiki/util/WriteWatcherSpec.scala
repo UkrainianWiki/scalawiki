@@ -1,5 +1,7 @@
 package org.scalawiki.util
 
+import org.scalawiki.dto.MwException
+import org.slf4j.LoggerFactory
 import org.specs2.mutable.Specification
 
 import java.util.concurrent.atomic.AtomicInteger
@@ -64,6 +66,33 @@ class WriteWatcherSpec extends Specification {
         val failures = WriteWatcher.awaitQuiescence(settle = 300.millis)
         failures.map(_._1) === Seq("bad")
         failures.map(_._2) === Seq(boom)
+      } finally WriteWatcher.reset()
+    }
+
+    "log an expected refusal of the wiki in one line, and count it as dropped" in {
+      val name = "WriteWatcherSpec.expected"
+      WriteWatcher.reset()
+      WriteWatcher.enable(LoggerFactory.getLogger(name))
+      try {
+        val refused = MwException("429", "<html>\n  Too many requests\n</html>")
+        val boom = new RuntimeException("boom")
+        val events = LogLines.events(name) {
+          Seq("limited" -> refused, "bad" -> boom).foreach { case (desc, e) =>
+            Await.result(
+              WriteWatcher.submit(desc)(() => Future.failed[Int](e)).failed,
+              2.seconds
+            )
+          }
+        }
+        events.map(_.getFormattedMessage) === Seq(
+          "wiki write failed: limited: 429: <html> Too many requests </html>",
+          "wiki write failed: bad"
+        )
+        events.map(_.getLevel.toString) === Seq("ERROR", "ERROR")
+        events.map(e => Option(e.getThrowableProxy).map(_.getMessage)) === Seq(None, Some("boom"))
+
+        WriteWatcher.recordedFailures.map(_._2).toSet === Set(refused, boom)
+        WriteWatcher.completedCount === 2L
       } finally WriteWatcher.reset()
     }
 

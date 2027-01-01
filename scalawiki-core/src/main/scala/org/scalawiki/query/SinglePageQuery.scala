@@ -62,6 +62,12 @@ trait SinglePageQuery {
       startTimestamp: Option[ZonedDateTime] = None
   ): Future[Any] // TODO specific result
 
+  /** Uploads a local file as the page.
+    *
+    * @param filename
+    *   the path of the file; it is read when the turn of this write comes, which may be long after
+    *   the call, so the file must stay unchanged until the future completes
+    */
   def upload(
       filename: String,
       text: Option[String] = None,

@@ -1,5 +1,6 @@
 package org.scalawiki
 
+import ch.qos.logback.classic.Level
 import org.scalawiki.dto.MwException
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.cmd.query.{Query, TitlesParam}
@@ -23,6 +24,8 @@ class MwBotSpec extends Specification with MockBotSpec {
     """{"query":{"pages":[{"pageid":1,"ns":0,"title":"Example"}]}}"""
 
   private val edit = Map("action" -> "edit", "title" -> "Example", "text" -> "x")
+
+  private def bodyWith(token: String) = edit + ("token" -> token)
 
   private val saved = """{"edit":{"result":"Success"}}"""
 
@@ -143,6 +146,28 @@ class MwBotSpec extends Specification with MockBotSpec {
       failure("protectedpage").expected must beFalse
     }
 
+    "be one warning without a stack trace when the wiki stays busy" in {
+      val page = "<html>\n<body>too many\nrequests</body>\n</html>"
+      val busy = Seq(Reply.json(error("ratelimited")), Reply.status(429, page))
+      def logged(params: Map[String, String], reply: Reply)(ask: MwBot => Any) = {
+        val step = HttpStub(params, "").step.copy(reply = reply)
+        val (bot, _) = scriptedBot()(step, step)
+        LogLines
+          .events(classOf[MwBotImpl].getName)(ask(bot))
+          .filter(_.getLevel.isGreaterOrEqual(Level.WARN))
+      }
+      forall(busy) { reply =>
+        val posted = logged(edit, reply)(_.post(Reads.of[JsValue], edit).failed.await)
+        val query = Action(Query(TitlesParam(Seq("Example"))))
+        val run = logged(read + ("continue" -> ""), reply)(_.run(query).failed.await)
+        forall(Seq(posted, run)) { events =>
+          events.map(_.getLevel) === Seq(Level.WARN)
+          events.head.getThrowableProxy must beNull
+          events.head.getFormattedMessage must not(contain("\n"))
+        }
+      }
+    }
+
     "show no secret" in {
       val params = edit + ("token" -> "cafebabe")
       val stub = HttpStub(params, error("badtoken"))
@@ -152,7 +177,7 @@ class MwBotSpec extends Specification with MockBotSpec {
   }
 
   "a request with a token" should {
-    val params = edit + ("token" -> "cafebabe")
+    val params = bodyWith("cafebabe")
 
     "not be sent without a login" in {
       val (bot, backend) = scriptedBot(testConfig(_).copy(anonymousWrites = false))()
@@ -185,7 +210,17 @@ class MwBotSpec extends Specification with MockBotSpec {
       backend.assertExhausted() must not(throwA[Throwable])
     }
 
-    def bodyWith(token: String) = edit + ("token" -> token)
+    "not promise that it writes nothing, as one without a token does" in {
+      val purge = Map("action" -> "purge", "titles" -> "Example")
+      val withToken = purge + ("token" -> "cafebabe")
+      val answer = """{"purge":[{"ns":0,"title":"Example","purged":true}]}"""
+      val (bot, backend) =
+        scriptedBot()(HttpStub(purge, answer).step, HttpStub(withToken, answer).step)
+
+      bot.post(purge).await === answer
+      bot.post(withToken).await === answer
+      backend.sent.map(_.headers.contains("promise-non-write-api-action")) === Vector(true, false)
+    }
   }
 
   "token" should {

@@ -33,13 +33,11 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
       (text + " [rated]", s"rated $title")
   }
 
-  /** [[PageUpdater]] whose per-page work stands in for a real HTTP round trip
-    * against a connection pool that rejects any request beyond `maxOpen` already
-    * in flight — exactly what Pekko HTTP's `max-open-requests` buffer does, and
-    * exactly what the old `update()` tripped by launching one future per page at
-    * once. Records the peak concurrency it actually saw and which pages finished.
+  /** [[PageUpdater]] whose per-page work stands in for a real HTTP round trip and
+    * fails when more than `maxOpen` pages are in work at once. Records the peak
+    * concurrency it actually saw and which pages finished.
     */
-  class PooledPageUpdater(task: PageUpdateTask, maxOpen: Int)
+  class CountingPageUpdater(task: PageUpdateTask, maxOpen: Int)
       extends PageUpdater(task) {
 
     private val inFlight = new AtomicInteger(0)
@@ -55,7 +53,7 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
         inFlight.decrementAndGet()
         Future.failed(
           new RuntimeException(
-            s"Exceeded configured max-open-requests value of [$maxOpen]"
+            s"more than $maxOpen pages at once"
           )
         )
       } else {
@@ -112,12 +110,9 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
 
   "PageUpdater.update" should {
 
-    "update every page when there are far more pages than the connection pool holds" in {
-      // 1500 list pages, a pool that (like the real one) tolerates 2 in flight.
-      // The pre-fix update() fired all 1500 at once => ~1498 BufferOverflow
-      // failures and the run died after a handful of edits.
+    "update every page of a long list, one at a time" in {
       val n = 1500
-      val updater = new PooledPageUpdater(new FakeTask(n), maxOpen = 2)
+      val updater = new CountingPageUpdater(new FakeTask(n), maxOpen = 2)
 
       val results = Await.result(updater.update(), 60.seconds)
 
@@ -128,7 +123,7 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
     }
 
     "process the pages in order" in {
-      val updater = new PooledPageUpdater(new FakeTask(50), maxOpen = 2)
+      val updater = new CountingPageUpdater(new FakeTask(50), maxOpen = 2)
       Await.result(updater.update(), 30.seconds)
       updater.updatedPages === (1 to 50).map("Page " + _)
     }

@@ -93,13 +93,13 @@ lazy val commonSettings = Seq(
   }
 )
 
-// Published: http-extensions, scalawiki-core, scalawiki-dumps, scalawiki-wlx (libraries).
+// Published: scalawiki-core, scalawiki-dumps, scalawiki-wlx (libraries).
 // Not published: this aggregate and scalawiki-bots (an application; assembly jars instead).
 lazy val scalawiki = (project in file("."))
   .settings(commonSettings)
   .settings(publish / skip := true)
-  .dependsOn(core, bots, dumps, wlx, `http-extensions`)
-  .aggregate(core, bots, dumps, wlx, `http-extensions`)
+  .dependsOn(core, bots, dumps, wlx)
+  .aggregate(core, bots, dumps, wlx)
 
 // mediawiki4s is not published yet: sbt clones it at the pinned commit and builds it with this
 // build (an sbt source dependency). -Dscalawiki.mediawiki4s={version} takes that published version
@@ -125,14 +125,11 @@ lazy val core = withMediawiki4s(Project("scalawiki-core", file("scalawiki-core")
   .settings(commonSettings: _*)
   .settings(libraryDependencies ++= {
     Seq(
-      Library.Pekko.actor,
-      Library.Pekko.slf4j,
-      Library.Pekko.stream,
-      Library.Pekko.http,
-      Library.Pekko.httpCaching,
       Library.Play.json,
       "com.typesafe" % "config" % TypesafeConfigV,
       "ch.qos.logback" % "logback-classic" % LogbackClassicV,
+      // mediawiki4s logs to the JDK's System.Logger: its warnings and retry notices come to SLF4J
+      "org.slf4j" % "slf4j-jdk-platform-logging" % Slf4jV,
       "org.sweble.wikitext" % "swc-engine" % SwcEngineV exclude (
         "org.jsoup",
         "jsoup"
@@ -140,11 +137,9 @@ lazy val core = withMediawiki4s(Project("scalawiki-core", file("scalawiki-core")
       "javax.xml.bind" % "jaxb-api" % "2.3.1",
       "de.fau.cs.osr.ptk" % "ptk-common" % "3.0.8",
       Library.Commons.codec,
-      "org.jsoup" % "jsoup" % JSoupV,
-      "com.softwaremill.retry" %% "retry" % RetryV
+      "org.jsoup" % "jsoup" % JSoupV
     )
   })
-  .dependsOn(`http-extensions`)
 
 lazy val bots = Project("scalawiki-bots", file("scalawiki-bots"))
   .dependsOn(core % "compile->compile;test->test", wlx)
@@ -190,17 +185,4 @@ lazy val wlx = Project("scalawiki-wlx", file("scalawiki-wlx"))
       "org.rogach" %% "scallop" % ScallopV
     ),
     assembly / mainClass := Some("org.scalawiki.wlx.stat.Statistics")
-  )
-
-lazy val `http-extensions` = (project in file("http-extensions"))
-  .settings(commonSettings: _*)
-  .settings(
-    // Copied code under its own licence, http-extensions/LICENSE.
-    licenses := Seq("LGPL-3.0" -> url("https://www.gnu.org/licenses/lgpl-3.0.txt")),
-    libraryDependencies ++= Seq(
-      Library.Pekko.actor,
-      Library.Pekko.stream,
-      Library.Pekko.http,
-      "org.scalacheck" %% "scalacheck" % ScalaCheckV % Test
-    )
   )

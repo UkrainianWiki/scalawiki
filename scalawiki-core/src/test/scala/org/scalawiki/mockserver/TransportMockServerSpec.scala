@@ -1,8 +1,10 @@
 package org.scalawiki.mockserver
 
+import ch.qos.logback.classic.Level
 import org.mockserver.matchers.Times
 import org.mockserver.model.HttpRequest.request
 import org.mockserver.model.HttpResponse.response
+import org.scalawiki.util.LogLines
 
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
@@ -40,15 +42,19 @@ class TransportMockServerSpec extends BaseMockServerSpec {
       await(getBot.post(read)) === answer
     }
 
-    "ask again after a 503" in {
+    "ask again after a 503, and say so in the log" in {
       val posted = request().withMethod("POST").withPath(apiUrl)
       mockServer
         .when(posted, Times.exactly(1))
         .respond(response().withStatusCode(503).withBody("<html><code>down</code></html>"))
       stubOk(read, answer)
 
-      await(getBot.post(read)) === answer
+      val log = LogLines.events("ua.org.wikimedia.mediawiki4s") {
+        await(getBot.post(read)) === answer
+      }
       mockServer.retrieveRecordedRequests(posted).length === 2
+      log.map(_.getLevel) === Seq(Level.INFO)
+      log.head.getFormattedMessage must startWith("query: attempt 1 of 2 failed with HTTP 503")
     }
   }
 }

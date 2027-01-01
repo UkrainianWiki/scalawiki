@@ -13,7 +13,7 @@
         </encoder>
     </appender>
 
-    <logger name="org.apache.pekko" level="WARN"/>
+    <logger name="ua.org.wikimedia.mediawiki4s" level="WARN"/>
     <logger name="org.scalawiki.MwBotImpl" level="WARN"/>
     <logger name="org.mockserver" level="${mockserver.logLevel:-WARN}"/>
 
