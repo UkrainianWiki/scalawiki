@@ -1,5 +1,6 @@
 package org.scalawiki
 
+import ch.qos.logback.classic.Level
 import org.scalawiki.dto.MwException
 import org.scalawiki.dto.cmd.Action
 import org.scalawiki.dto.cmd.query.{Query, TitlesParam}
@@ -141,6 +142,28 @@ class MwBotSpec extends Specification with MockBotSpec {
       failure("ratelimited").transient must beTrue
       failure("editconflict").conflict must beTrue
       failure("protectedpage").expected must beFalse
+    }
+
+    "be one warning without a stack trace when the wiki stays busy" in {
+      val page = "<html>\n<body>too many\nrequests</body>\n</html>"
+      val busy = Seq(Reply.json(error("ratelimited")), Reply.status(429, page))
+      def logged(params: Map[String, String], reply: Reply)(ask: MwBot => Any) = {
+        val step = HttpStub(params, "").step.copy(reply = reply)
+        val (bot, _) = scriptedBot()(step, step)
+        LogLines
+          .events(classOf[MwBotImpl].getName)(ask(bot))
+          .filter(_.getLevel.isGreaterOrEqual(Level.WARN))
+      }
+      forall(busy) { reply =>
+        val posted = logged(edit, reply)(_.post(Reads.of[JsValue], edit).failed.await)
+        val query = Action(Query(TitlesParam(Seq("Example"))))
+        val run = logged(read + ("continue" -> ""), reply)(_.run(query).failed.await)
+        forall(Seq(posted, run)) { events =>
+          events.map(_.getLevel) === Seq(Level.WARN)
+          events.head.getThrowableProxy must beNull
+          events.head.getFormattedMessage must not(contain("\n"))
+        }
+      }
     }
 
     "show no secret" in {

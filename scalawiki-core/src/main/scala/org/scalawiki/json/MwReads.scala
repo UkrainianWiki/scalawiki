@@ -8,6 +8,10 @@ object MwReads {
 
   def editResponseReads: Reads[String] = (__ \ "edit" \ "result").read[String]
 
+  /** The whole of an edit's answer, which has a result. */
+  private[scalawiki] def editReads: Reads[JsObject] =
+    (__ \ "edit").read(using Reads.of[JsObject].filter(edit => (edit \ "result").isDefined))
+
   def uploadResponseReads: Reads[String] =
     (__ \ "upload" \ "result").read[String]
 

@@ -52,7 +52,7 @@ trait MwBot extends ActionBot {
   def post(params: Map[String, String]): Future[String]
 
   /** The answer to a POST of `params` as JSON; an [[MwBotImpl]] gives it without making text of it
-    * first.
+    * first. `DslQuery` calls it only of an [[MwBotImpl]], and `post` of any other bot.
     */
   def json(params: Map[String, String]): Future[JsValue] = post(params).map(Json.parse)
 
@@ -224,9 +224,12 @@ class MwBotImpl(
     new DslQuery(action, this, context)
       .run(limit = limit)
       .map(_.allPages)
-      .recover { case t: Throwable =>
-        log.error(s"Error ${t.getMessage} running action" + action, t)
-        throw t
+      .recover {
+        // DslQuery has logged it, in one line
+        case e: MwException if e.expected => throw e
+        case t: Throwable =>
+          log.error(s"Error ${t.getMessage} running action" + action, t)
+          throw t
       }
   }
 
@@ -271,16 +274,15 @@ class MwBotImpl(
     logFailure(read)
   }
 
-  private def logFailure[T](answer: Future[T]): Future[T] = {
-    answer.failed.foreach {
+  /** The answer, which completes when its failure is in the log. */
+  private def logFailure[T](answer: Future[T]): Future[T] =
+    answer.andThen {
       // Without a stack trace: a conflict is recovered by whoever asked, and the others say that
       // the wiki stayed busy, or refused the new token too, until the attempts ended.
-      case e: MwException if e.conflict  => log.info(s"mediawiki ${e.code}: ${e.info}")
-      case e: MwException if e.transient => log.warn(s"mediawiki ${e.code}: ${e.info}")
-      case e                             => log.error("mediawiki error", e)
+      case Failure(e: MwException) if e.conflict  => log.info(s"mediawiki ${e.line}")
+      case Failure(e: MwException) if e.transient => log.warn(s"mediawiki ${e.line}")
+      case Failure(e)                             => log.error("mediawiki error", e)
     }
-    answer
-  }
 
   /** Sends a write of mediawiki4s and gives what `read` makes of its result, or the error of the
     * wiki as an [[MwException]]. Nothing here repeats it. The caller asks [[DryRun]] first.
@@ -343,7 +345,8 @@ class MwBotImpl(
       post: Boolean,
       files: () => Vector[FilePart] = () => Vector.empty
   ): Future[JsValue] =
-    if (isHeldBack(params)) notSent(params)
+    if (isHeldBack(params))
+      Future.successful(MwBot.notSent(params.getOrElse("action", ""), this))
     else
       Future(blocking(files()))
         .flatMap(parts => wiki.request(request(params, post).copy(files = parts)))
@@ -373,14 +376,6 @@ class MwBotImpl(
     )
   }
 
-  /** The answer to a write in a dry run. */
-  private def notSent(params: Map[String, String]): Future[JsValue] = {
-    val action = params.getOrElse("action", "")
-    DryRun.skipWrite()
-    log.info(s"Dry run: not sending action=$action to $host")
-    Future.successful(Json.obj("dryrun" -> Json.obj("action" -> action)))
-  }
-
   override def await[T](future: Future[T]): T = Await.result(future, MwBot.AwaitTimeout)
 }
 
@@ -390,6 +385,13 @@ object MwBot {
 
   /** What sends the requests of every bot that is not given a backend of its own. */
   lazy val backend: Backend[Future] = JavaBackend()
+
+  /** Counts and logs a write that a dry run does not send, and gives the answer to it. */
+  private[scalawiki] def notSent(action: String, bot: MwBot): JsValue = {
+    DryRun.skipWrite()
+    bot.log.info(s"Dry run: not sending action=$action to ${bot.host}")
+    Json.obj("dryrun" -> Json.obj("action" -> action))
+  }
 
   def create(
       site: Site,

@@ -10,8 +10,12 @@ import scala.jdk.CollectionConverters._
 object LogLines {
 
   /** What the logger of the class logs, at `INFO` and above, while `body` runs. */
-  def of(logged: Class[?])(body: => Any): Seq[String] = {
-    val logger = LoggerFactory.getLogger(logged).asInstanceOf[Logger]
+  def of(logged: Class[?])(body: => Any): Seq[String] =
+    events(logged.getName)(body).map(_.getFormattedMessage)
+
+  /** The same with level and throwable, for a logger given by its name. */
+  def events(name: String)(body: => Any): Seq[ILoggingEvent] = {
+    val logger = LoggerFactory.getLogger(name).asInstanceOf[Logger]
     val level = logger.getLevel
     val appender = new ListAppender[ILoggingEvent]
     appender.start()
@@ -22,6 +26,6 @@ object LogLines {
       logger.detachAppender(appender)
       logger.setLevel(level)
     }
-    appender.list.asScala.toList.map(_.getFormattedMessage)
+    appender.list.asScala.toList
   }
 }
