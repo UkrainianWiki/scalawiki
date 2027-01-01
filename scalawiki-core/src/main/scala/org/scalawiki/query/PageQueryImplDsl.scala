@@ -2,7 +2,7 @@ package org.scalawiki.query
 
 import java.nio.file.{Files, Paths}
 
-import org.scalawiki.MwBot
+import org.scalawiki.{MwBot, MwBotImpl}
 import java.time.ZonedDateTime
 
 import org.scalawiki.dto.cmd._
@@ -13,10 +13,15 @@ import org.scalawiki.dto.cmd.query.prop._
 import org.scalawiki.dto.cmd.query.prop.rvprop.RvProp
 import org.scalawiki.dto.{MwException, Namespace, Page}
 import org.scalawiki.json.MwReads._
-import org.scalawiki.util.WriteWatcher
-import retry.Success
+import org.scalawiki.util.{DryRun, WriteWatcher}
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.{PageId => WikiPageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult, UploadWarning}
+import ua.org.wikimedia.mediawiki4s.modules.{Edit => WikiEdit, EditParams, Upload, UploadParams}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageRef, PageTitle}
 
-import scala.concurrent.Future
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.{Future, blocking}
 
 class PageQueryImplDsl(
     query: Either[Set[Long], Set[String]],
@@ -24,6 +29,7 @@ class PageQueryImplDsl(
     context: Map[String, String] = Map.empty
 ) extends PageQuery
     with SinglePageQuery {
+  import PageQueryImplDsl._
 
   override def withContext(context: Map[String, String]): PageQueryImplDsl =
     new PageQueryImplDsl(query, bot, context)
@@ -138,6 +144,19 @@ class PageQueryImplDsl(
     }
   }
 
+  /** Saves the page and completes with `"Success"`, also when nothing changed. An edit the wiki
+    * refuses fails with its [[MwException]].
+    *
+    * An edit whose outcome is unknown (a lost or late answer, an error page) fails and is not sent
+    * again: it may be saved. What is sent again is only what mediawiki4s repeats for a write: an
+    * edit that the wiki refused because it is busy, one that never left, and one with a token of
+    * the session that is no longer good.
+    *
+    * @param token
+    *   sent as it is; by default the session gives its own
+    * @param multi
+    *   changes nothing
+    */
   override def edit(
       text: String,
       summary: Option[String] = None,
@@ -147,7 +166,7 @@ class PageQueryImplDsl(
       basetimestamp: Option[ZonedDateTime] = None,
       baseRevId: Option[Long] = None,
       startTimestamp: Option[ZonedDateTime] = None
-  ) = {
+  ): Future[String] = {
 
     val page = query.fold(
       ids => PageId(ids.head),
@@ -158,118 +177,165 @@ class PageQueryImplDsl(
     // `editconflict` error if the page's current revision has moved past the one
     // we read, instead of silently clobbering the intervening edit;
     // `starttimestamp` catches the page being deleted meanwhile (`pagedeleted`).
-    val conflictParams: Seq[EditParam[Any]] =
-      basetimestamp.map(BaseTimestamp(_)).toSeq ++
-        baseRevId.map(BaseRevId(_)).toSeq ++
-        startTimestamp.map(StartTimestamp(_)).toSeq
+    def typed(own: MwBotImpl): Future[String] = {
+      val target: PageRef[PageTitle] = query.fold(
+        ids => PageRef.Id(WikiPageId(ids.head)),
+        titles => PageRef.page(PageTitle(titles.head))
+      )
+      val optional = Seq[Option[EditParams => EditParams]](
+        summary.map(s => _.summary(s)),
+        section.map(s => _.section(s)),
+        basetimestamp.map(t => _.basetimestamp(t.toInstant)),
+        baseRevId.map(id => _.baserevid(RevisionId(id))),
+        startTimestamp.map(t => _.starttimestamp(t.toInstant)),
+        token.map(t => _.token(t))
+      ).flatten
+      val required = EditParams(target).text(text).bot().param("assert", AssertBot)
+      val params = optional.foldLeft(required)((params, set) => set(params))
 
-    val action = Action(Edit(Seq[EditParam[Any]](page, Text(text)) ++ conflictParams*))
+      // the text is left out: an error would print all of it
+      val shown = Map("action" -> "edit") ++ page.pairs ++
+        summary.map("summary" -> _) ++ section.map("section" -> _)
+      own.write(WikiEdit(params), shown) {
+        case _: EditResult.Saved | _: EditResult.Unchanged | _: EditResult.DryRun => Succeeded
+      }
+    }
 
-    val baseParams = action.pairs.toMap ++
-      Map(
-        "action" -> "edit",
-        "bot" -> "x",
-        "assert" -> "bot"
-      ) ++ section
-        .map(s => "section" -> s)
-        .toSeq ++ summary.map(s => "summary" -> s).toSeq
+    def posted(other: MwBot): Future[String] = {
+      val optional: Seq[EditParam[Any]] =
+        basetimestamp.map(BaseTimestamp(_)).toSeq ++
+          baseRevId.map(BaseRevId(_)) ++
+          startTimestamp.map(StartTimestamp(_)) ++
+          section.map(Section(_)) ++
+          summary.map(Summary(_))
+      val params = Action(Edit(Seq[EditParam[Any]](page, Text(text)) ++ optional*)).pairs.toMap ++
+        Map("bot" -> "x", "assert" -> "bot", "token" -> token.getOrElse(other.token))
 
-    import scala.concurrent.ExecutionContext.Implicits.global
-
-    // The CSRF token is resolved per attempt, not captured once: over a long
-    // batch run MediaWiki's edit token expires, and every later edit then fails
-    // with `badtoken`. On that error drop the bot's cached token so the retry
-    // (and every page after it) fetches a fresh one.
-    def performEdit(): Future[String] = {
-      val editToken = token.getOrElse(bot.token)
-      val params = baseParams + ("token" -> editToken)
-      bot.log.info(s"Request ${bot.host} edit page: $page, summary: $summary")
-      val response =
-        if (multi) bot.postMultiPart(editResponseReads, params)
-        else bot.post(editResponseReads, params)
-      response
-        .map { s =>
-          bot.log.info(s"Response ${bot.host} edit page: $page: $s")
-          s
+      other
+        .post(editResponseReads, params)
+        .map { result =>
+          if (result == Succeeded) result
+          else throw MwException("edit-failure", s"action=edit answered result=$result")
         }
         .recoverWith {
+          // for the next edits; this one is not repeated
           case e: MwException if e.code == "badtoken" && token.isEmpty =>
-            bot.log.warn(
-              s"${bot.host} edit page: $page: stale CSRF token, refreshing"
-            )
-            bot.invalidateToken()
+            other.invalidateToken()
             Future.failed(e)
         }
     }
 
-    implicit def stringSuccess: Success[String] = Success(_ == "Success")
-    // Don't burn the whole backoff budget replaying an edit that lost a race:
-    // an edit-conflict error won't clear until the page is re-read and the edit
-    // rebuilt, which is the caller's job (see PageUpdater).
-    val isConflict: PartialFunction[Throwable, Boolean] = {
+    def publish(): Future[String] = {
+      bot.log.info(s"Request ${bot.host} edit page: $page, summary: $summary")
+      val saved = bot match {
+        case own: MwBotImpl => typed(own)
+        case other          => posted(other)
+      }
+      saved.map { s =>
+        bot.log.info(s"Response ${bot.host} edit page: $page: $s")
+        s
+      }
+    }
+
+    def save(): Future[String] = Future {
+      val title = query.fold(ids => s"pageid-${ids.head}", _.head)
+      val file = DryRun.saveEdit(bot.host, title, text)
+      bot.log.info(s"Dry run: not publishing ${bot.host} edit page: $page, saved to $file")
+      Succeeded
+    }
+
+    // An edit that lost a race is the caller's to rebuild from the page as it is now (see
+    // PageUpdater), so it is not counted as a dropped write.
+    val isConflict: Throwable => Boolean = {
       case e: MwException => e.conflict
       case _              => false
     }
-    val policy = retry.FailFast(retry.Backoff()(using odelay.Timer.default))(isConflict)
-    // Many callers (contest report generators) fire edits and discard the
-    // future. Route it through WriteWatcher so, when the CLI has enabled it,
-    // the edits are throttled to a safe concurrency, failures are logged
-    // instead of vanishing, and the process can wait for every write to finish
-    // before it exits. When not enabled this runs the edit immediately, as before.
-    // Edit conflicts are `benign` here: FailFast surfaces them on purpose so the
-    // caller (PageUpdater) can re-read and retry, so they must not be counted as
-    // dropped writes.
-    if (org.scalawiki.util.DryRun.isEnabled) {
-      // Still routed through WriteWatcher so the run's write count and progress
-      // stay meaningful; nothing is sent (not even a token request).
-      WriteWatcher.submit(s"dry-run edit ${bot.host} / $page")(() =>
-        Future {
-          val title = query.fold(ids => s"pageid-${ids.head}", _.head)
-          val file = org.scalawiki.util.DryRun.saveEdit(bot.host, title, text)
-          bot.log.info(s"Dry run: not publishing ${bot.host} edit page: $page, saved to $file")
-          "Success"
-        }
-      )
-    } else
-      WriteWatcher.submit(s"edit ${bot.host} / $page", isConflict)(() =>
-        policy(() => performEdit())
-      )
+    write(s"edit ${bot.host} / $page", isConflict)(() => publish())(() => save())
   }
 
+  /** Uploads the local file and completes with `"Success"`. It is sent again only as an [[edit]]
+    * is. Warnings of the wiki, unless they are ignored, fail it with an [[MwException]] of the code
+    * `upload-warning` that names them: the file is not published then.
+    */
   override def upload(
       filename: String,
       text: Option[String] = None,
       comment: Option[String] = None,
       ignoreWarnings: Boolean = false
   ): Future[String] = {
-    val page = query.right.toOption.fold(filename)(_.head)
-    if (org.scalawiki.util.DryRun.isEnabled) {
-      return WriteWatcher.submit(s"dry-run upload ${bot.host} / $page")(() =>
-        Future.successful {
-          org.scalawiki.util.DryRun.skipUpload()
-          bot.log.info(s"Dry run: not uploading $filename to ${bot.host} as $page")
-          "Success"
-        }
-      )(using scala.concurrent.ExecutionContext.Implicits.global)
-    }
-    val token = bot.token
-    val fileContents = Files.readAllBytes(Paths.get(filename))
-    val params = Map(
-      "action" -> "upload",
-      "filename" -> page,
-      "token" -> token,
-      "comment" -> "update",
-      "filesize" -> fileContents.size.toString,
-      "assert" -> "user",
-      "assert" -> "bot"
-    ) ++
-      text.map("text" -> _) ++
-      comment.map("comment" -> _) ++
-      (if (ignoreWarnings) Seq("ignorewarnings" -> "true") else Seq.empty)
+    val page = query.toOption.fold(filename)(_.head)
+    val sentComment = comment.getOrElse("update")
+    val shown = Map("action" -> "upload", "filename" -> page, "comment" -> sentComment)
 
-    WriteWatcher.submit(s"upload ${bot.host} / $page")(() =>
-      bot.postFile(uploadResponseReads, params, "file", filename)
-    )(using scala.concurrent.ExecutionContext.Implicits.global)
+    def warned(warnings: String) = MwException("upload-warning", warnings, shown)
+
+    def typed(own: MwBotImpl): Future[String] =
+      Future(blocking(Files.readAllBytes(Paths.get(filename)))).flatMap { bytes =>
+        val params = UploadParams()
+          .filename(FileName(page))
+          .comment(sentComment)
+          .ignorewarnings(ignoreWarnings)
+          .param("assert", AssertBot)
+        val call = Upload.file(
+          text.fold(params)(params.text),
+          bytes,
+          Upload.contentType(filename)
+        )
+        own.write(call, shown) {
+          case UploadResult.Warnings(warnings, _) =>
+            throw warned(warnings.map(describe).mkString("; "))
+          case _: UploadResult.Uploaded | _: UploadResult.DryRun => Succeeded
+        }
+      }
+
+    def posted(other: MwBot): Future[String] = {
+      val params = shown ++ Map("assert" -> "bot", "token" -> other.token) ++
+        text.map("text" -> _) ++
+        (if (ignoreWarnings) Seq("ignorewarnings" -> "true") else Seq.empty)
+      other.postFile(uploadResponseReads, params, "file", filename).map { result =>
+        if (result == Succeeded) result
+        else throw warned(s"action=upload answered result=$result")
+      }
+    }
+
+    def publish(): Future[String] = bot match {
+      case own: MwBotImpl => typed(own)
+      case other          => posted(other)
+    }
+
+    def skip(): Future[String] = Future {
+      DryRun.skipUpload()
+      bot.log.info(s"Dry run: not uploading $filename to ${bot.host} as $page")
+      Succeeded
+    }
+
+    write(s"upload ${bot.host} / $page")(() => publish())(() => skip())
+  }
+
+  /** Hands a write to [[WriteWatcher]]. Many callers (contest report generators) fire edits and
+    * discard the future: when the CLI has enabled it, the watcher throttles the writes, logs their
+    * failures instead of losing them, and lets the process wait for every write before it exits.
+    *
+    * In a dry run `hold` runs in place of `send`, also when the dry run began while the write was
+    * waiting.
+    */
+  private def write(desc: String, benign: Throwable => Boolean = _ => false)(
+      send: () => Future[String]
+  )(hold: () => Future[String]): Future[String] = {
+    val dryRun = DryRun.isEnabled
+    WriteWatcher.submit(if (dryRun) s"dry-run $desc" else desc, benign)(() =>
+      if (dryRun || DryRun.isEnabled) hold() else send()
+    )
+  }
+
+  private def describe(warning: UploadWarning): String = warning match {
+    case UploadWarning.Exists(file)           => s"exists: ${file.value}"
+    case UploadWarning.Duplicate(files)       => s"duplicate: ${files.map(_.value).mkString(", ")}"
+    case UploadWarning.DuplicateArchive(file) => s"duplicate-archive: ${file.value}"
+    case UploadWarning.WasDeleted(file)       => s"was-deleted: ${file.value}"
+    case UploadWarning.BadFilename(file)      => s"badfilename: ${file.value}"
+    case UploadWarning.NoChange               => "nochange"
+    case UploadWarning.Other(code, detail)    => s"$code: $detail"
   }
 
   override def whatTranscludesHere(
@@ -329,4 +395,13 @@ class PageQueryImplDsl(
 
     bot.run(action, context)
   }
+}
+
+private object PageQueryImplDsl {
+
+  /** What an edit or an upload that is saved completes with. */
+  val Succeeded = "Success"
+
+  /** Refuses a write of an account without the bot right. */
+  val AssertBot: ParamValue = ParamValue.Single("bot")
 }

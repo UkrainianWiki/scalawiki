@@ -1,6 +1,11 @@
 package org.scalawiki.util
 
+import org.mockito.ArgumentMatchers.{any, anyString}
+import org.mockito.Mockito
+import org.mockito.invocation.InvocationOnMock
 import org.scalawiki.{MwBot, MwBotImpl}
+import org.slf4j.LoggerFactory
+import play.api.libs.json.{Json, Reads}
 import sttp.capabilities.Effect
 import sttp.client4.wrappers.DelegateBackend
 import sttp.client4.{Backend, GenericRequest, Response, StringBody}
@@ -22,7 +27,7 @@ trait MockBotSpec {
   def testConfig(config: WikiConfig): WikiConfig = config.copy(
     maxLag = None,
     writeInterval = 0.seconds,
-    retry = RetryPolicy(maxAttempts = 2, initialDelay = 1.milli),
+    retry = RetryPolicy(maxAttempts = 2, initialDelay = 1.milli, lagFloor = 1.milli),
     anonymousWrites = true
   )
 
@@ -45,6 +50,30 @@ trait MockBotSpec {
   ): (MwBotImpl, ScriptedBackend[Future]) = {
     val backend = ScriptedBackend.future(steps*)
     (new MwBotImpl(host, backend, configure), backend)
+  }
+
+  /** A bot of another project, which has no more than `host`, `log`, `token` (`t`) and the typed
+    * posts: each post is answered with `answer`. With it, the parameters of its posts.
+    */
+  def postingBot(answer: String): (MwBot, () => Seq[Map[String, String]]) = {
+    val posted = new AtomicReference(Vector.empty[Map[String, String]])
+    val bot = Mockito.mock(classOf[MwBot])
+    def respond(call: InvocationOnMock): Future[Any] = {
+      posted.updateAndGet(_ :+ call.getArgument[Map[String, String]](1))
+      Future(Json.parse(answer).as(using call.getArgument[Reads[Any]](0)))
+    }
+    Mockito.doReturn("example.org").when(bot).host
+    Mockito.doReturn(LoggerFactory.getLogger(getClass)).when(bot).log
+    Mockito.doReturn("t").when(bot).token
+    Mockito
+      .doAnswer(respond(_))
+      .when(bot)
+      .post(any[Reads[Any]](), any[Map[String, String]]())
+    Mockito
+      .doAnswer(respond(_))
+      .when(bot)
+      .postFile(any[Reads[Any]](), any[Map[String, String]](), anyString(), anyString())
+    (bot, () => posted.get)
   }
 
   /** Fails a request that goes to another address than the one of its number. */

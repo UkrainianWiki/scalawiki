@@ -3,13 +3,16 @@ package org.scalawiki.edit
 import org.scalawiki.MwBot
 import org.scalawiki.util.{HttpStub, MockBotSpec}
 import org.specs2.mutable.Specification
+import ua.org.wikimedia.mediawiki4s.testkit.Reply
 
+import java.net.SocketException
 import java.time.{ZoneOffset, ZonedDateTime}
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.jdk.CollectionConverters._
+import scala.util.{Success, Try}
 
 class PageUpdaterSpec extends Specification with MockBotSpec {
 
@@ -66,6 +69,47 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
     }
   }
 
+  /** The read of `P1`, whose current revision is `revId`. */
+  private def readP1(revId: Long, text: String) =
+    HttpStub(
+      Map(
+        "action" -> "query",
+        "titles" -> "P1",
+        "prop" -> "info|revisions",
+        "rvprop" -> "ids|content|timestamp",
+        "continue" -> ""
+      ),
+      s"""{"query":{"pages":{"1":{"pageid":1,"ns":0,"title":"P1",
+         |"revisions":[{"revid":$revId,"timestamp":"2024-01-0${revId}T00:00:00Z",
+         |"*":"$text"}]}}}}""".stripMargin
+    )
+
+  /** The edit of `P1` over its revision `baseRevId`. */
+  private def editP1(baseRevId: Long, text: String, response: String) =
+    HttpStub(
+      Map(
+        "assert" -> "bot",
+        "text" -> text,
+        "token" -> "t",
+        "bot" -> "",
+        "title" -> "P1",
+        "action" -> "edit",
+        "summary" -> "rated P1",
+        "basetimestamp" -> s"2024-01-0${baseRevId}T00:00:00Z",
+        "baserevid" -> baseRevId.toString,
+        "starttimestamp" -> "2024-06-01T00:00:00Z"
+      ),
+      response
+    )
+
+  private def updateP1(mockBot: MwBot): Try[Any] = {
+    val updater = new PageUpdater(new FakeTask(Seq("P1"))) {
+      override implicit def bot: MwBot = mockBot
+      override protected def now() = fixedStart
+    }
+    Await.result(updater.update(), 30.seconds).head._2
+  }
+
   "PageUpdater.update" should {
 
     "update every page when there are far more pages than the connection pool holds" in {
@@ -105,7 +149,8 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
 
     "drive a real revisions + edit round trip for every page (mock bot)" in {
       def ok(title: String) =
-        s"""{"edit":{"result":"Success","pageid":1,"title":"$title","contentmodel":"wikitext"}}"""
+        s"""{"edit":{"result":"Success","pageid":1,"title":"$title","contentmodel":"wikitext",
+           |"oldrevid":1,"newrevid":2,"newtimestamp":"2024-06-01T00:00:00Z"}}""".stripMargin
 
       def revisionsStub(title: String, revId: Long, text: String) =
         HttpStub(
@@ -127,7 +172,7 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
             "format" -> "json",
             "text" -> text,
             "token" -> "cafebabe+\\",
-            "bot" -> "x",
+            "bot" -> "",
             "title" -> title,
             "action" -> "edit",
             "summary" -> s"rated $title",
@@ -160,57 +205,44 @@ class PageUpdaterSpec extends Specification with MockBotSpec {
     }
 
     "re-read and re-apply the edit when MediaWiki reports an edit conflict" in {
-
-      def revisionsStub(revId: Long, text: String) =
-        HttpStub(
-          Map(
-            "action" -> "query",
-            "titles" -> "P1",
-            "prop" -> "info|revisions",
-            "rvprop" -> "ids|content|timestamp",
-            "continue" -> ""
-          ),
-          s"""{"query":{"pages":{"1":{"pageid":1,"ns":0,"title":"P1",
-             |"revisions":[{"revid":$revId,"timestamp":"2024-01-0${revId}T00:00:00Z","*":"$text"}]}}}}""".stripMargin
+      forall(Seq("editconflict", "pagedeleted", "articleexists")) { code =>
+        val (bot, backend) = scriptedBot()(
+          Seq(
+            readP1(1, "a"),
+            HttpStub.token("t"),
+            editP1(1, "a [rated]", s"""{"error":{"code":"$code","info":"example"}}"""),
+            // someone edited P1 in the meantime -> re-read gives a newer revision
+            readP1(2, "a and their change"),
+            editP1(
+              2,
+              "a and their change [rated]",
+              """{"edit":{"result":"Success","pageid":1,"title":"P1","oldrevid":2,"newrevid":3,
+                |"newtimestamp":"2024-06-01T00:00:00Z"}}""".stripMargin
+            )
+          ).map(_.step)*
         )
-
-      def editStub(baseRevId: Long, text: String, response: String) =
-        HttpStub(
-          Map(
-            "assert" -> "bot",
-            "format" -> "json",
-            "text" -> text,
-            "token" -> "t",
-            "bot" -> "x",
-            "title" -> "P1",
-            "action" -> "edit",
-            "summary" -> "rated P1",
-            "basetimestamp" -> s"2024-01-0${baseRevId}T00:00:00Z",
-            "baserevid" -> baseRevId.toString,
-            "starttimestamp" -> "2024-06-01T00:00:00Z"
-          ),
-          response
-        )
-
-      val conflict =
-        """{"error":{"code":"editconflict","info":"Edit conflict.","*":""}}"""
-
-      val mockBot = getBot(
-        revisionsStub(1, "a"),
-        HttpStub.token("t"),
-        editStub(1, "a [rated]", conflict),
-        // someone edited P1 in the meantime -> re-read gives a newer revision
-        revisionsStub(2, "a and their change"),
-        editStub(2, "a and their change [rated]", """{"edit":{"result":"Success"}}""")
-      )
-
-      val updater = new PageUpdater(new FakeTask(Seq("P1"))) {
-        override implicit def bot: MwBot = mockBot
-        override protected def now() = fixedStart
+        updateP1(bot) === Success("Success")
+        backend.assertExhausted() must not(throwA[Throwable])
       }
+    }
 
-      val results = Await.result(updater.update(), 30.seconds)
-      results.count(_._2.isSuccess) === 1
+    "neither re-read nor edit again when the edit may have been saved" in {
+      val edit = editP1(1, "a [rated]", "").step
+      val unknown = Seq(
+        Reply.fail(new SocketException("reset")),
+        Reply.status(503, "error"),
+        Reply.json("<html></html>")
+      )
+      forall(unknown) { reply =>
+        val (bot, backend) = scriptedBot()(
+          readP1(1, "a").step,
+          HttpStub.token("t").step,
+          edit.copy(reply = reply),
+          readP1(2, "a [rated]").step
+        )
+        updateP1(bot).isFailure must beTrue
+        backend.sent must haveSize(3)
+      }
     }
 
     "fail the page (not create it) when it has no current revision" in {

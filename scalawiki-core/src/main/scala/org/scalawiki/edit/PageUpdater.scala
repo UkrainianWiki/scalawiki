@@ -24,16 +24,9 @@ class PageUpdater(task: PageUpdateTask) extends WithBot {
   /** Update every page from [[PageUpdateTask.titles]], one at a time.
     *
     * The pages are processed serially on purpose:
-    *   - [[https://www.mediawiki.org/wiki/API:Etiquette API:Etiquette]] asks bots
-    *     to make requests one after another, not in parallel;
-    *   - the host connection pool is deliberately tiny
-    *     (`pekko.http.host-connection-pool.max-connections = 2`).
-    *
-    * Firing an edit future per page at once (as this did previously) submits far
-    * more than `max-open-requests` (32) concurrent requests to that pool, so all
-    * but the first few fail straight away with a `BufferOverflowException` and the
-    * run stops after a handful of edits. Chaining the pages keeps at most one
-    * request in flight and lets the whole batch finish.
+    * [[https://www.mediawiki.org/wiki/API:Etiquette API:Etiquette]] asks bots to
+    * make requests one after another, not in parallel, and a page is read just
+    * before it is edited, so that little time is left for a conflict.
     *
     * A failure on one page is logged and skipped, not propagated, so one bad page
     * cannot abort the rest of the batch.
@@ -87,6 +80,9 @@ class PageUpdater(task: PageUpdateTask) extends WithBot {
     * safe: the task rewrites individual template parameters of the monuments it
     * cares about and leaves everything else (including the other editor's
     * changes) untouched.
+    *
+    * Only a conflict is tried again. After any other failure the edit may have
+    * been saved (a lost answer, say), so the page fails.
     */
   def updatePage(title: String, retriesLeft: Int): Future[Any] = {
     val startTimestamp = now()
