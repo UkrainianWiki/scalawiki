@@ -16,12 +16,14 @@ class Parser(val action: Action) {
 
   var continue = Map.empty[String, String]
 
-  def parse(str: String): Try[Seq[Page]] = {
+  def parse(str: String): Try[Seq[Page]] = Try(Json.parse(str)).flatMap(parse)
+
+  /** Reads an answer of either format, `formatversion=1` or `formatversion=2`. */
+  def parse(json: JsValue): Try[Seq[Page]] = {
     Try {
-      val json = Json.parse(str)
       val jsonObj = json.asInstanceOf[JsObject]
 
-      if (jsonObj.value.contains("error")) {
+      if (hasErrors(jsonObj)) {
         throw mwException(jsonObj)
       }
 
@@ -40,11 +42,11 @@ class Parser(val action: Action) {
   private def parseQueryAction(json: JsValue, queryChild: String): Seq[Page] = {
     val pagesJson = (json \ "query" \ queryChild).get
 
-    val jsons = (queryChild match {
-      case "pages"                     => pagesJson.asInstanceOf[JsObject].values
-      case "allusers" | "usercontribs" => pagesJson.asInstanceOf[JsArray].value
-      case "globaluserinfo"            => Seq(pagesJson)
-      case _                           => pagesJson.asInstanceOf[JsArray].value
+    // `pages` is an object by page id in the old format and an array in the new one
+    val jsons = (pagesJson match {
+      case array: JsArray                          => array.value
+      case value if queryChild == "globaluserinfo" => Seq(value)
+      case value                                   => value.as[JsObject].values
     }).map(_.asInstanceOf[JsObject])
 
     jsons.flatMap { j =>
@@ -57,6 +59,10 @@ class Parser(val action: Action) {
       }
     }.toSeq
   }
+
+  private def hasErrors(jsonObj: JsObject): Boolean =
+    jsonObj.value.contains("error") ||
+      (jsonObj \ "errors").asOpt[JsArray].exists(_.value.nonEmpty)
 
   private def mwException(jsonObj: JsObject): MwException = {
     jsonObj.validate(using MwReads.errorReads).get
@@ -120,14 +126,14 @@ class Parser(val action: Action) {
       .getOrElse(Array.empty[String])
       .toSet
 
+    val read = mappedJson.validate(using Parser.userReads).get
     val blocked =
-      if (props.contains("blockinfo")) Some(userJson.keys.contains("blockid"))
+      if (props.contains("blockinfo")) Some(read.blocked.contains(true))
       else None
     val emailable =
-      if (props.contains("emailable")) Some(userJson.keys.contains("emailable"))
+      if (props.contains("emailable")) Some(read.emailable.contains(true))
       else None
-    val jsResult = mappedJson.validate(using Parser.userReads)
-    val user = jsResult.get.copy(blocked = blocked, emailable = emailable)
+    val user = read.copy(blocked = blocked, emailable = emailable)
     new Page(
       id = None,
       title = user.name.get,
@@ -159,9 +165,13 @@ class Parser(val action: Action) {
 
   private def getLangLinks(pageJson: JsObject): Map[String, String] = {
     (pageJson \ "langlinks")
-      .asOpt[Seq[Map[String, String]]]
+      .asOpt[Seq[JsObject]]
       .map {
-        _.map(l => l("lang") -> l("*")).toMap
+        _.map { l =>
+          // the linked title is under `title` in the new format, under `*` in the old one
+          val title = (l \ "title").asOpt[String].getOrElse((l \ "*").as[String])
+          (l \ "lang").as[String] -> title
+        }.toMap
       }
       .getOrElse(Map.empty[String, String])
   }
@@ -194,7 +204,7 @@ class Parser(val action: Action) {
     pageJson.validate(using Parser.categoryInfoReads()).getOrElse(None)
 
   private def parseGlobalUserInfo(json: JsObject) = {
-    if (!json.value.contains("missing")) {
+    if (!json.as(using WikiReads.flag("missing"))) {
 
       val gui = json.validate(using Parser.globalUserInfoReads).get
 

@@ -1,0 +1,9 @@
+{"batchcomplete": "", "query": {"pages": {
+  "101": {"pageid": 101, "ns": 0, "title": "Example page", "revisions": [
+    {"revid": 12, "parentid": 11, "user": "ExampleUser", "userid": 7,
+     "timestamp": "2020-01-02T03:04:05Z", "comment": "second", "size": 11, "sha1": "abc",
+     "contentformat": "text/x-wiki", "contentmodel": "wikitext", "*": "Second text"},
+    {"revid": 11, "parentid": 0, "user": "192.0.2.1", "userid": 0, "anon": "",
+     "timestamp": "2020-01-01T03:04:05Z", "comment": "", "texthidden": ""}
+  ]}
+}}}

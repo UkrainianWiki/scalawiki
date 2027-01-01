@@ -1,0 +1,4 @@
+{"batchcomplete": true, "query": {"pages": [
+  {"ns": 0, "title": "Missing page", "missing": true},
+  {"pageid": 101, "ns": 0, "title": "Example page", "missing": false}
+]}}

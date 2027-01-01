@@ -1,0 +1,8 @@
+{"batchcomplete": "", "query": {"users": [
+  {"userid": 7, "name": "ExampleUser", "editcount": 5, "registration": "2020-01-02T03:04:05Z",
+   "emailable": ""},
+  {"userid": 8, "name": "ExampleBot", "editcount": 6, "registration": null},
+  {"userid": 9, "name": "ExampleBlocked", "editcount": 7, "registration": "2020-01-02T03:04:05Z",
+   "blockid": 44, "blockedby": "ExampleAdmin", "blockexpiry": "infinity"},
+  {"name": "ExampleMissing", "missing": ""}
+]}}

@@ -35,8 +35,18 @@ object MwReads {
 
   def editTokenReads: Reads[String] = (__ \\ "edittoken").read[String]
 
-  def errorReads: Reads[MwException] = (
-    (__ \ "error" \ "code").read[String] and
-      (__ \ "error" \ "info").read[String]
-  )((code, info) => MwException.apply(code, info))
+  /** The error of an answer: `error: {code, info}`, or the first of `errors: [{code, text}]`,
+    * which `errorformat=plaintext` gives.
+    */
+  def errorReads: Reads[MwException] = {
+    val single: Reads[MwException] = (
+      (__ \ "error" \ "code").read[String] and
+        (__ \ "error" \ "info").read[String]
+    )((code, info) => MwException.apply(code, info))
+    val listed: Reads[MwException] = (
+      ((__ \ "errors")(0) \ "code").read[String] and
+        ((__ \ "errors")(0) \ "text").read[String]
+    )((code, text) => MwException.apply(code, text))
+    single orElse listed
+  }
 }

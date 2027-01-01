@@ -1,0 +1,5 @@
+{"batchcomplete": true, "continue": {"aufrom": "ExampleUser", "continue": "-||"}, "query": {"allusers": [
+  {"userid": 8, "name": "ExampleBot", "editcount": 6, "registration": ""},
+  {"userid": 9, "name": "ExampleBlocked", "editcount": 7, "registration": "2020-01-02T03:04:05Z",
+   "blockid": 44, "blockedby": "ExampleAdmin", "blockpartial": true}
+]}}
