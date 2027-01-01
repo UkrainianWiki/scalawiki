@@ -1,6 +1,6 @@
 package org.scalawiki.util
 
-import java.io.{BufferedInputStream, InputStream}
+import java.io.InputStream
 import java.net.{InetAddress, ServerSocket, Socket, SocketException}
 import java.nio.charset.StandardCharsets.ISO_8859_1
 import java.util.concurrent.atomic.AtomicInteger
@@ -19,6 +19,7 @@ class StallingServer(replies: StallingServer.Reply*) extends AutoCloseable {
   private val socket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress)
   private val count = new AtomicInteger
   private val accepted = new AtomicInteger
+  private val stalls = replies.map(_ => Promise[Unit]())
   private val closings = replies.map(_ => Promise[Unit]())
 
   val port: Int = socket.getLocalPort
@@ -29,6 +30,9 @@ class StallingServer(replies: StallingServer.Reply*) extends AutoCloseable {
   /** How many connections the client has made. */
   def connections: Int = accepted.get
 
+  /** Completes when this request, counted from 0, has got all it will get; never for a good one. */
+  def stalled(number: Int): Future[Unit] = stalls.lift(number).fold(Future.never)(_.future)
+
   /** Completes when the client has closed the connection of this request, counted from 0. */
   def closedByClient(number: Int): Future[Unit] = closings(number).future
 
@@ -36,7 +40,10 @@ class StallingServer(replies: StallingServer.Reply*) extends AutoCloseable {
     while (!socket.isClosed) {
       val connection = socket.accept()
       accepted.incrementAndGet()
-      daemon(answer(connection))
+      daemon {
+        try answer(connection)
+        finally connection.close()
+      }
     }
   }
 
@@ -50,7 +57,7 @@ class StallingServer(replies: StallingServer.Reply*) extends AutoCloseable {
   }
 
   private def answer(connection: Socket): Unit = {
-    val in = new BufferedInputStream(connection.getInputStream)
+    val in = connection.getInputStream
     def write(text: String): Unit = {
       connection.getOutputStream.write(text.getBytes(ISO_8859_1))
       connection.getOutputStream.flush()
@@ -69,6 +76,7 @@ class StallingServer(replies: StallingServer.Reply*) extends AutoCloseable {
         case stall =>
           if (stall == StallInBody)
             write(s"HTTP/1.1 200 OK\r\nContent-Length: ${Body.length}\r\n\r\n${Body.head}")
+          stalls(number).trySuccess(())
           Try(in.read()) // ends when the client closes the connection, in order or by a reset
           closings(number).trySuccess(())
           connection.close()
@@ -76,14 +84,18 @@ class StallingServer(replies: StallingServer.Reply*) extends AutoCloseable {
     }
   }
 
-  /** Whether there was a request before the client closed the connection. */
+  /** Whether a whole request came before the end of the stream. */
   private def readRequest(in: InputStream): Boolean = {
     val head = new StringBuilder
-    var next = in.read()
-    while (next >= 0 && !head.append(next.toChar).endsWith("\r\n\r\n")) next = in.read()
+    val whole = Iterator
+      .continually(in.read())
+      .takeWhile(_ != -1)
+      .exists { byte =>
+        head.append(byte.toChar)
+        head.endsWith("\r\n\r\n")
+      }
     val length = "(?i)content-length: (\\d+)".r.findFirstMatchIn(head).fold(0)(_.group(1).toInt)
-    in.readNBytes(length)
-    next >= 0
+    whole && in.readNBytes(length).length == length
   }
 
   override def close(): Unit = socket.close()

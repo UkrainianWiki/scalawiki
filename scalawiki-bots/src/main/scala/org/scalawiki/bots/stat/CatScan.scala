@@ -58,8 +58,8 @@ object CatScan {
     val count = Await.result(countFuture, Duration.Inf)
     bot.log.info("Final count:" + count)
 
-      //    SortedSet(total.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
-//        SortedSet(noUkWiki.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
+    //    SortedSet(total.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
+    //    SortedSet(noUkWiki.asScala.toSeq: _*).foreach(t => println(s"* [[$t]]"))
   }
 
   def getCountCached(bot: MwBot, title: String): Future[Set[String]] = {
@@ -90,7 +90,7 @@ object CatScan {
             getCountCached(bot, page.title)
 
           }
-          Future.reduce(futures)((s1, s2) => s1 ++ s2)
+          Future.foldLeft(futures.toSeq)(Set.empty[String])(_ ++ _)
       }
 
     val thisCat =
